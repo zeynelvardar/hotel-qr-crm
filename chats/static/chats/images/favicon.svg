@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Arka Plan: Derin Lüks Otel Yeşili -->
+  <rect width="64" height="64" rx="14" fill="#124E52"/>
+  
+  <!-- İç Çerçeve: İnce Elegant Çizgi -->
+  <rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="#B38B5D" stroke-width="1.5" opacity="0.6"/>
+
+  <!-- Otel / Taç / Monogram Elegant Geometrik İkon -->
+  <!-- Merkezde zarif bir mimari 'H' (Hotel) veya taç formu -->
+  <path d="M22 20V44M42 20V44M22 32H42" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+  
+  <!-- Üst Taç Detayı (Lüks Vurgusu) -->
+  <polygon points="32,16 36,23 28,23" fill="#B38B5D"/>
+</svg>

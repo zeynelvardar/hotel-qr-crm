@@ -1,0 +1,64 @@
+/**
+ * @file StorageService.js
+ * @description Misafir cihaz kimliği ve 30 günlük oturum yaşam döngüsü yöneticisi.
+ */
+
+const GUEST_UUID_KEY = 'qr_hotel_guest_uuid';
+const GUEST_SESSION_TIME_KEY = 'qr_hotel_session_created_at';
+const GUEST_TOKEN_KEY = 'qr_guest_token';
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+export class StorageService {
+    static getOrCreateGuestUUID() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const currentUrlToken = urlParams.get('token');
+        const storedToken = localStorage.getItem(GUEST_TOKEN_KEY);
+
+        // 1. Misafir farklı bir otelin QR kodunu okuttuysa eski oturumu sıfırla
+        if (currentUrlToken && storedToken && currentUrlToken !== storedToken) {
+            this.resetGuestSession();
+        }
+
+        if (currentUrlToken) {
+            localStorage.setItem(GUEST_TOKEN_KEY, currentUrlToken);
+        }
+
+        // 2. Cihazdaki oturumun süresini (30 gün) kontrol et
+        const sessionCreatedAt = localStorage.getItem(GUEST_SESSION_TIME_KEY);
+        const now = Date.now();
+
+        if (sessionCreatedAt && (now - Number(sessionCreatedAt)) > THIRTY_DAYS_MS) {
+            this.resetGuestSession();
+        }
+
+        let guestUUID = localStorage.getItem(GUEST_UUID_KEY);
+        if (!guestUUID) {
+            guestUUID = typeof crypto.randomUUID === 'function' 
+                ? crypto.randomUUID() 
+                : this._generateFallbackUUID();
+                
+            localStorage.setItem(GUEST_UUID_KEY, guestUUID);
+            localStorage.setItem(GUEST_SESSION_TIME_KEY, String(now));
+        }
+
+        return guestUUID;
+    }
+
+    static resetGuestSession() {
+        localStorage.removeItem(GUEST_UUID_KEY);
+        localStorage.removeItem(GUEST_SESSION_TIME_KEY);
+    }
+
+    static resetGuestUUID() {
+        this.resetGuestSession();
+        localStorage.removeItem(GUEST_TOKEN_KEY);
+    }
+
+    static _generateFallbackUUID() {
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+            const r = Math.random() * 16 | 0;
+            const v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    }
+}

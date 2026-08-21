@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block viewport %}width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover{% endblock %}
+{% block title %}{% trans "Guest Assistant" %}{% endblock %}
+
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'chats/css/ios_guest.css' %}?v=2.1">
+    <style>
+        .hidden { display: none !important; }
+    </style>
+{% endblock %}
+
+{% block content %}
+    {% get_current_language as CURRENT_LANGUAGE %}
+    <div id="app-container" data-lang="{{ CURRENT_LANGUAGE }}">
+        <!-- iOS Glassmorphic Header -->
+        <header class="ios-header">
+            <div class="hotel-info">
+                <span class="hotel-name" id="hotel-title">{% trans "GUEST RELATIONS" %}</span>
+                <div class="connection-status">
+                    <span class="status-dot" id="status-dot"></span>
+                    <span id="status-text">{% trans "Connecting..." %}</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Message List Container -->
+        <main class="chat-messages" id="chat-messages">
+            <!-- Messages rendered dynamically via apps.js -->
+        </main>
+
+        <!-- iOS Glassmorphic Input Bar -->
+        <footer class="ios-input-bar">
+            <div class="ios-input-wrapper">
+                <input type="text" id="message-input" placeholder="{% trans 'How may we assist you?' %}" autocomplete="off" />
+            </div>
+            <button class="send-btn" id="send-btn" aria-label="{% trans 'Send' %}">
+                <svg viewBox="0 0 24 24">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 1z"/>
+                </svg>
+            </button>
+        </footer>
+    </div>
+{% endblock %}
+
+{% block extra_scripts %}
+    <!-- Modular JS Orchestrator -->
+    <script type="module" src="{% static 'chats/js/guest/apps.js' %}?v=2.1"></script>
+{% endblock %}

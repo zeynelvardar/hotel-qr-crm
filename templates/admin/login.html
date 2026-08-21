@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}Oturum Aç - Otel Yönetim Paneli{% endblock %}
+{% block body_class %}login{% endblock %}
+
+{% block extra_head %}
+    <style>
+        :root {
+            --hotel-bg: #F9F8F6;
+            --hotel-card-bg: #FFFFFF;
+            --hotel-primary: #124E52;
+            --hotel-primary-light: #186065;
+            --hotel-accent: #B38B5D;
+            --hotel-text-dark: #2A2C2D;
+            --hotel-text-muted: #7A7E80;
+            --hotel-border: rgba(0, 0, 0, 0.08);
+            --hotel-danger: #D9534F;
+            --hotel-danger-bg: rgba(217, 83, 79, 0.08);
+            --hotel-danger-border: rgba(217, 83, 79, 0.25);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--hotel-bg) !important;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", sans-serif !important;
+            color: var(--hotel-text-dark) !important;
+            height: 100vh !important;
+            width: 100vw !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+        }
+
+        .login-card {
+            background: var(--hotel-card-bg);
+            border: 1px solid var(--hotel-border);
+            border-radius: 14px;
+            box-shadow: 0 20px 40px rgba(18, 78, 82, 0.08);
+            width: 420px;
+            max-width: 90%;
+            padding: 48px 36px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .login-brand-header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .login-brand-header h1 {
+            font-size: 15px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--hotel-primary);
+            margin: 0 0 6px 0;
+        }
+
+        .login-brand-header p {
+            font-size: 12px;
+            color: var(--hotel-text-muted);
+            margin: 0;
+            letter-spacing: 0.5px;
+        }
+
+        .form-row {
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-row label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--hotel-text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .form-row input[type="text"],
+        .form-row input[type="password"] {
+            width: 100%;
+            background: var(--hotel-bg);
+            border: 1px solid var(--hotel-border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--hotel-text-dark);
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .form-row input[type="text"]:focus,
+        .form-row input[type="password"]:focus {
+            border-color: var(--hotel-primary);
+            background: #FFFFFF;
+            box-shadow: 0 0 0 3px rgba(18, 78, 82, 0.1);
+        }
+
+        .submit-row {
+            margin-top: 28px;
+        }
+
+        .submit-row input[type="submit"] {
+            width: 100%;
+            background-color: var(--hotel-primary);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 8px;
+            padding: 14px;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            box-shadow: 0 4px 12px rgba(18, 78, 82, 0.25);
+        }
+
+        .submit-row input[type="submit"]:hover {
+            background-color: var(--hotel-primary-light);
+        }
+
+        .submit-row input[type="submit"]:disabled {
+            background-color: #A0A5A8;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .errornote, p.errornote {
+            background-color: var(--hotel-danger-bg);
+            color: var(--hotel-danger);
+            border: 1px solid var(--hotel-danger-border);
+            border-radius: 8px;
+            font-size: 12px;
+            padding: 12px 14px;
+            text-align: center;
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+
+        .lockout-badge {
+            display: inline-block;
+            background: var(--hotel-danger);
+            color: #FFFFFF;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="login-card">
+        <div class="login-brand-header">
+            <h1>Personel Kokpiti</h1>
+            <p>Lütfen yetkili hesabınızla oturum açın</p>
+        </div>
+
+        {# 1. AXES LOCKOUT (KİLİTLENME) UYARISI #}
+        {% if axes_locked_out or cooloff_time %}
+            <div class="errornote">
+                <span class="lockout-badge">Güvenlik Kilidi</span><br>
+                <strong>Çok fazla hatalı giriş denemesi yapıldı.</strong><br>
+                Hesabınız güvenlik amacıyla <strong>15 dakika</strong> kilitlenmiştir. Lütfen daha sonra tekrar deneyin veya sistem yöneticinize başvurun.
+            </div>
+        {% else %}
+            {# 2. STANDART FORM HATALARI #}
+            {% if form.errors and not form.non_field_errors %}
+                <p class="errornote">
+                    {% trans "Lütfen kullanıcı adı ve parolanın doğru olduğundan emin olun." %}
+                </p>
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                {% for error in form.non_field_errors %}
+                    <p class="errornote">{{ error }}</p>
+                {% endfor %}
+            {% endif %}
+        {% endif %}
+
+        <form action="{{ app_path }}" method="post" id="login-form">
+            {% csrf_token %}
+            
+            <div class="form-row">
+                {{ form.username.errors }}
+                <label for="{{ form.username.id_for_label }}">Kullanıcı Adı:</label>
+                {{ form.username }}
+            </div>
+            
+            <div class="form-row">
+                {{ form.password.errors }}
+                <label for="{{ form.password.id_for_label }}">Parola:</label>
+                {{ form.password }}
+                
+                <!-- Otomatik Kokpit Yönlendirmesi (next fallback) -->
+                <input type="hidden" name="next" value="{{ next|default:'/chats/staff/cockpit/' }}">
+            </div>
+
+            <div class="submit-row">
+                <input type="submit" value="{% trans 'Giriş Yap' %}" {% if axes_locked_out %}disabled{% endif %}>
+            </div>
+        </form>
+    </div>
+{% endblock %}

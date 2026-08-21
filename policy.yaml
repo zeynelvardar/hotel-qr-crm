@@ -1,0 +1,14 @@
+ngrok http 80 --url https://unfitted-smoky-wrecker.ngrok-free.dev \
+	--traffic-policy-file policy.yaml
+
+on_http_request:
+  # redirect users to Google to log in
+  - actions:
+    - type: oauth
+      config:
+        provider: googl
+  # allow logins *only* from acme.com
+  - expressions:
+    - "!actions.ngrok.oauth.identity.email.endsWith('@acme.com')"
+    actions:
+    - type: deny

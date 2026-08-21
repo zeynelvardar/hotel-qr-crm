@@ -1,0 +1,210 @@
+/* ============================================================
+   QR Hotel CRM - SuperAdmin Custom Luxury Dark Theme
+   ============================================================ */
+
+:root {
+    --primary: #124E52;
+    --primary-hover: #186065;
+    --accent: #B38B5D;
+    --body-bg: #0D1117;
+    --sidebar-bg: #161B22;
+    --card-bg: #1A2028;
+    --card-border: rgba(255, 255, 255, 0.08);
+    --text-primary: #F0F6FC;
+    --text-muted: #8B949E;
+    --input-bg: #0D1117;
+}
+
+/* Genel Arka Plan ve Tipografi */
+body {
+    background-color: var(--body-bg) !important;
+    color: var(--text-primary) !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", sans-serif !important;
+}
+
+/* Üst Header Bar */
+#header {
+    background: #161B22 !important;
+    border-bottom: 1px solid var(--card-border) !important;
+    padding: 12px 24px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+#header a:link, #header a:visited {
+    color: var(--text-primary) !important;
+}
+
+#user-tools {
+    font-size: 11px !important;
+    letter-spacing: 0.5px !important;
+    color: var(--text-muted) !important;
+}
+
+#user-tools a {
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Breadcrumbs (Gezinme Yolu) */
+div.breadcrumbs {
+    background: #11161C !important;
+    border-bottom: 1px solid var(--card-border) !important;
+    font-size: 11.5px !important;
+    padding: 10px 24px !important;
+    color: var(--text-muted) !important;
+}
+
+div.breadcrumbs a {
+    color: var(--accent) !important;
+    font-weight: 600 !important;
+}
+
+/* Sol Navigasyon Sidebar */
+#nav-sidebar {
+    background: var(--sidebar-bg) !important;
+    border-right: 1px solid var(--card-border) !important;
+}
+
+#nav-sidebar .module th {
+    background: #1F2630 !important;
+    color: var(--accent) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.8px !important;
+    text-transform: uppercase !important;
+    padding: 8px 12px !important;
+    border-bottom: 1px solid var(--card-border) !important;
+}
+
+#nav-sidebar tr.current-model {
+    background: rgba(18, 78, 82, 0.2) !important;
+}
+
+#nav-sidebar a {
+    color: var(--text-primary) !important;
+    font-size: 12.5px !important;
+    transition: color 0.15s ease !important;
+}
+
+#nav-sidebar a:hover {
+    color: #38BDF8 !important;
+}
+
+/* Form Modülleri & Kart Alanları */
+.module {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    margin-bottom: 20px !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15) !important;
+}
+
+.module caption, .module h2 {
+    background: #212936 !important;
+    color: var(--text-primary) !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.6px !important;
+    padding: 10px 14px !important;
+    border-bottom: 1px solid var(--card-border) !important;
+}
+
+/* Form Inputları */
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+textarea,
+select {
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 6px !important;
+    padding: 7px 10px !important;
+    font-size: 12.5px !important;
+    font-family: inherit !important;
+    transition: all 0.2s ease !important;
+}
+
+input:focus, textarea:focus, select:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(18, 78, 82, 0.3) !important;
+    outline: none !important;
+}
+
+/* TabularInline Tabloları */
+.tabular table {
+    background: transparent !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+.tabular th {
+    background: #1C242F !important;
+    color: var(--text-muted) !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+    padding: 8px 10px !important;
+    border-bottom: 1px solid var(--card-border) !important;
+}
+
+.tabular tr td {
+    padding: 8px 10px !important;
+    border-bottom: 1px solid var(--card-border) !important;
+    vertical-align: middle !important;
+}
+
+.tabular tr:hover td {
+    background-color: rgba(255, 255, 255, 0.02) !important;
+}
+
+/* Kaydet / Buton Grupları */
+.submit-row {
+    background: var(--sidebar-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 8px !important;
+    padding: 12px 16px !important;
+}
+
+.button, input[type="submit"], input[type="button"], .submit-row input {
+    background: var(--primary) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 6px !important;
+    padding: 8px 16px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    cursor: pointer !important;
+    transition: background-color 0.2s ease !important;
+}
+
+.button:hover, input[type="submit"]:hover {
+    background: var(--primary-hover) !important;
+}
+
+.button.default, input[type="submit"].default {
+    background: #10B981 !important;
+    border-color: #10B981 !important;
+}
+
+.button.default:hover, input[type="submit"].default:hover {
+    background: #059669 !important;
+}
+
+.deletelink {
+    background: rgba(217, 83, 79, 0.15) !important;
+    color: #F87171 !important;
+    border: 1px solid rgba(217, 83, 79, 0.3) !important;
+    border-radius: 6px !important;
+    padding: 6px 12px !important;
+}
+
+.deletelink:hover {
+    background: #DC2626 !important;
+    color: #FFFFFF !important;
+}
