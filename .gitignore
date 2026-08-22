@@ -1,13 +1,10 @@
 cat << 'EOF' > .gitignore
-# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
 
-# C extensions
 *.so
 
-# Distribution / packaging
 .Python
 build/
 develop-eggs/
@@ -25,26 +22,22 @@ wheels/
 .installed.cfg
 *.egg
 
-# Virtual Environments
 .env
 .venv
 venv/
 ENV/
 env/
 
-# Databases & Media
 *.sqlite3
 db.sqlite3
 media/
 staticfiles/
 
-# Logs & Temporary Files
 *.log
 proje_yapisi.txt
 *docker logu*.txt
 *docker_logu*.txt
 
-# IDE & OS
 .idea/
 .vscode/
 *.swp
