@@ -17,11 +17,14 @@ COPY requirements.txt /app/
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt
 
-# Proje dosyalarını ve entrypoint'i kopyala
-COPY . /app/
+# Entrypoint dosyasını doğrudan kopyala, CRLF temizle ve çalıştırma izni ver
+COPY entrypoint.sh /app/entrypoint.sh
+RUN tr -d '\r' < /app/entrypoint.sh > /app/entrypoint.tmp \
+    && mv /app/entrypoint.tmp /app/entrypoint.sh \
+    && chmod +x /app/entrypoint.sh
 
-# Entrypoint çalıştırma yetkisi ve line-ending güvenliği
-RUN chmod +x /app/entrypoint.sh
+# Kalan proje dosyalarını kopyala
+COPY . /app/
 
 EXPOSE 8000
 

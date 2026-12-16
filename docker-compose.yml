@@ -58,6 +58,7 @@ services:
     build: .
     container_name: qr_hotel_web
     restart: unless-stopped
+    entrypoint: ["sh", "-c", "sed -i 's/\\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh && exec /app/entrypoint.sh"]
     volumes:
       - .:/app
       - static_volume:/app/staticfiles
@@ -74,7 +75,7 @@ services:
         condition: service_started
     networks:
       - internal_net
-
+      
   nginx:
     image: nginx:1.25-alpine
     container_name: qr_hotel_nginx
