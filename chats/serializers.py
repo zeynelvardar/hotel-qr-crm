@@ -9,7 +9,6 @@ from rest_framework import serializers
 
 from .models import ChatSession, Message, Tag
 
-
 class MessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Message
@@ -47,6 +46,23 @@ class MessageSerializer(serializers.ModelSerializer):
         return cleaned
 
 
+class MessageUpdateSerializer(serializers.Serializer):
+    """Hem 'content_original' hem de 'content' anahtlarlarını kabul edip doğrulayan güncelleme serializer'ı."""
+    content_original = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+    content = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        raw_content = attrs.get("content_original") or attrs.get("content")
+        if not raw_content or not isinstance(raw_content, str) or not raw_content.strip():
+            raise serializers.ValidationError({"error": "Geçerli bir mesaj içeriği girilmelidir."})
+
+        cleaned = raw_content.strip()
+        if len(cleaned) > 2000:
+            raise serializers.ValidationError({"error": "Mesaj 2000 karakterden uzun olamaz."})
+        attrs["cleaned_content"] = cleaned
+        return attrs
+
+
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
@@ -77,13 +93,14 @@ class ChatSessionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "hotel_id", "created_at", "updated_at"]
 
+
     def get_unread_count(self, obj: ChatSession) -> int:
         if hasattr(obj, "unread_count"):
             return getattr(obj, "unread_count")
         return obj.messages.filter(
             sender_type=Message.SenderType.GUEST,
             is_read=False,
-            is_deleted=False
+            is_deleted=False,
         ).count()
 
     def get_last_message(self, obj: ChatSession) -> Optional[dict[str, Any]]:
@@ -102,7 +119,7 @@ class SessionUpdateSerializer(serializers.ModelSerializer):
     tags = serializers.PrimaryKeyRelatedField(
         queryset=Tag.objects.all(),
         many=True,
-        required=False
+        required=False,
     )
 
     class Meta:
@@ -117,8 +134,8 @@ class SessionUpdateSerializer(serializers.ModelSerializer):
         ]
 
     def validate_tags(self, value: list[Tag]) -> list[Tag]:
-        """Tenant izolasyonu: Başka otelin tag'lerinin eklenmesini engeller."""
-        session_instance = getattr(self, "instance", None)
+        """Tenant izolasyonu: Başka otelin tag'lerinin eklenmesini engeller"""
+        session_instance = getattr(self, "instance", None) # ChatSession objesi
         if session_instance and getattr(session_instance, "hotel", None):
             session_hotel_id = session_instance.hotel.pk
             for tag in value:
