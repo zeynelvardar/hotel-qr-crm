@@ -14,8 +14,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import ChatSession, Message, Tag
-from .utils import generate_guest_qr_token
+from ..models import ChatSession, Message, Tag
+from ..utils import generate_guest_qr_token
 
 class ChatService:
     """Sohbet oturumları üzerindeki durum değişikliklerini yöneten servis"""

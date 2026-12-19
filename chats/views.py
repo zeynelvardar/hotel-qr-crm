@@ -94,7 +94,7 @@ class ChatSessionViewSet(BaseMultiTenantViewSet):
         except ValidationError as exc:
             return Response({"error": exc.message}, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=["post", "patch"], url_path="assign_meta")
+    @action(detail=True, methods=["post", "patch"], url_path="assign-meta")
     def assign_meta(self, request: Request, pk: Any = None) -> Response:
         """Etiket, meta, atamaları yapar."""
         session = self.get_object()
