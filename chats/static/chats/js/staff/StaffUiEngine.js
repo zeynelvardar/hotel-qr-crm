@@ -469,6 +469,12 @@ export class StaffUiEngine {
                     addTagForm.reset();
                     await this.loadHotelTags();
                     this.loadTagsManagementList();
+
+                    // Açık bir sohbet varsa etiket seçici kutusunu yeni etiketle senkronize et
+                    const activeSession = this.selectedSessionUUID ? this.sessions.get(this.selectedSessionUUID) : null;
+                    if (activeSession) {
+                        this.renderTagSelectorBox(activeSession);
+                    }
                 } else {
                     alert(res.error || this.t('action_error'));
                 }
@@ -664,6 +670,21 @@ export class StaffUiEngine {
                     if (this.editingTagId === tagId) this.resetTagFormMode();
                     await this.loadHotelTags();
                     this.loadTagsManagementList();
+
+                    // Silinen etiketi tüm oturumlardan temizle ve arayüzü anlık güncelle
+                    this.sessions.forEach(sess => {
+                        if (!sess.tags || sess.tags.length === 0) return;
+
+                        const filteredTags = sess.tags.filter(tag => String(tag.id) !== String(tagId));
+                        if (filteredTags.length === sess.tags.length) return;
+
+                        sess.tags = filteredTags;
+                        this.renderSessionCard(sess, false);
+
+                        if (this.selectedSessionUUID === sess.id) {
+                            this.updateHeaderAndFormInfo(sess);
+                        }
+                    });
                 }
             });
         });
