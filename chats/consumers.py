@@ -214,6 +214,9 @@ class GuestChatConsumer(AsyncWebsocketConsumer):
     async def message_deleted(self, event: dict[str, Any]) -> None:
         await self.send(text_data=json.dumps(event))
 
+    async def session_meta_updated(self, event: dict[str, Any]) -> None:
+        await self.send(text_data=json.dumps(event))
+
     @database_sync_to_async
     def mark_staff_messages_as_read(self, session_uuid: str) -> list[str]:
         unread_qs = Message.objects.filter(
@@ -480,6 +483,9 @@ class StaffChatConsumer(AsyncWebsocketConsumer):
         await self.send(text_data=json.dumps(event))
 
     async def user_status_change(self, event: dict[str, Any]) -> None:
+        await self.send(text_data=json.dumps(event))
+
+    async def session_meta_updated(self, event: dict[str, Any]) -> None:
         await self.send(text_data=json.dumps(event))
 
     @database_sync_to_async

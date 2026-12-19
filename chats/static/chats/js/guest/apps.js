@@ -13,6 +13,7 @@ class GuestChatApp {
         this.guestUUID = StorageService.getOrCreateGuestUUID();
         this.wsManager = null;
         this.isSending = false;
+        this.isSavingProfile = false;
 
         this.appContainer = document.getElementById('app-container');
         this.messageContainer = document.getElementById('chat-messages');
@@ -38,6 +39,7 @@ class GuestChatApp {
         this.checkNotificationPermission();
         await this.loadPastMessages();
         this.connectWebSocket();
+        this.maybeOpenGuestProfileSheet();
     }
 
     setupVisualViewport() {
@@ -173,6 +175,189 @@ class GuestChatApp {
         });
     }
 
+    getGuestToken() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlToken = urlParams.get('token');
+        if (urlToken) {
+            localStorage.setItem('qr_guest_token', urlToken);
+            return urlToken;
+        }
+        return localStorage.getItem('qr_guest_token') || '';
+    }
+
+    maybeOpenGuestProfileSheet() {
+        if (!StorageService.hasPromptedGuestProfile(this.guestUUID)) {
+            this.openGuestProfileSheet();
+        }
+    }
+
+    openGuestProfileSheet(prefill = {}) {
+        if (document.getElementById('guest-profile-sheet')) return;
+
+        const sheet = document.createElement('div');
+        sheet.id = 'guest-profile-sheet';
+        sheet.style.cssText = `
+            position: fixed; inset: 0; z-index: 9999;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            display: flex; align-items: center; justify-content: center;
+            padding: 18px;
+            opacity: 0; transition: opacity 0.2s ease;
+        `;
+
+        sheet.innerHTML = `
+            <div role="dialog" aria-modal="true" aria-labelledby="gp-title" style="
+                width: 100%; max-width: 400px;
+                background: rgba(255, 255, 255, 0.96);
+                backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+                border: 1px solid rgba(18, 78, 82, 0.14);
+                border-radius: 22px;
+                padding: 22px;
+                box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+                transform: translateY(10px) scale(0.98);
+                transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+                font-family: inherit;
+            ">
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
+                    <div>
+                        <div id="gp-title" style="font-weight: 700; font-size: 17px; color: #0f172a; letter-spacing: -0.01em;">Misafir Bilgileri</div>
+                        <div style="font-size: 12.5px; color: #64748b; margin-top: 3px; line-height: 1.45;">
+                            İsteğe bağlıdır. Oda numaranız henüz belli değilse boş bırakabilirsiniz.
+                        </div>
+                    </div>
+                    <button id="gp-close" type="button" aria-label="Kapat" style="
+                        width: 30px; height: 30px; flex-shrink: 0;
+                        border: none; border-radius: 999px;
+                        background: rgba(15, 23, 42, 0.06); color: #475569;
+                        font-size: 16px; line-height: 1; cursor: pointer;
+                    ">×</button>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
+                    <input id="gp-name" type="text" placeholder="Ad Soyad (opsiyonel)" value="${this.escapeHTML(prefill.guest_name || '')}"
+                        style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; color: #0f172a; background: #fff; outline: none;">
+                    <input id="gp-room" type="text" placeholder="Oda No (örn. 402, Villa 3)" value="${this.escapeHTML(prefill.room_number || '')}"
+                        style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; color: #0f172a; background: #fff; outline: none;">
+                </div>
+
+                <label style="
+                    display: flex; align-items: center; gap: 9px;
+                    padding: 10px 12px; border-radius: 12px;
+                    background: rgba(18, 78, 82, 0.05);
+                    font-size: 13px; color: #334155; margin-bottom: 16px; cursor: pointer;
+                ">
+                    <input id="gp-room-pending" type="checkbox" style="accent-color: #124E52; width: 15px; height: 15px;">
+                    <span>Henüz bilmiyorum / Daha sonra ekle</span>
+                </label>
+
+                <div style="display: flex; gap: 10px;">
+                    <button id="gp-skip" type="button" style="
+                        flex: 1; padding: 11px 14px;
+                        border: 1px solid #cbd5e1; background: #fff; color: #334155;
+                        border-radius: 12px; font-weight: 600; font-size: 14px; cursor: pointer;
+                    ">Atla</button>
+                    <button id="gp-save" type="button" style="
+                        flex: 1.6; padding: 11px 14px;
+                        border: none; background: #124E52; color: #fff;
+                        border-radius: 12px; font-weight: 600; font-size: 14px; cursor: pointer;
+                        box-shadow: 0 8px 20px rgba(18, 78, 82, 0.25);
+                    ">Kaydet</button>
+                </div>
+            </div>
+        `;
+
+        const dialog = sheet.querySelector('[role="dialog"]');
+        const closeSheet = () => {
+            StorageService.markGuestProfilePrompted(this.guestUUID);
+            sheet.style.opacity = '0';
+            if (dialog) dialog.style.transform = 'translateY(8px) scale(0.98)';
+            setTimeout(() => sheet.remove(), 180);
+        };
+
+        const roomPendingCheckbox = sheet.querySelector('#gp-room-pending');
+        const roomInput = sheet.querySelector('#gp-room');
+        const nameInput = sheet.querySelector('#gp-name');
+        const skipBtn = sheet.querySelector('#gp-skip');
+        const closeBtn = sheet.querySelector('#gp-close');
+        const saveBtn = sheet.querySelector('#gp-save');
+
+        // Focus halkası için hafif vurgu
+        [nameInput, roomInput].forEach((input) => {
+            input.addEventListener('focus', () => {
+                input.style.borderColor = '#124E52';
+                input.style.boxShadow = '0 0 0 3px rgba(18, 78, 82, 0.14)';
+            });
+            input.addEventListener('blur', () => {
+                input.style.borderColor = '#cbd5e1';
+                input.style.boxShadow = 'none';
+            });
+        });
+
+        roomPendingCheckbox.addEventListener('change', (e) => {
+            const isPending = e.target.checked;
+            roomInput.disabled = isPending;
+            roomInput.style.opacity = isPending ? '0.55' : '1';
+            if (isPending) {
+                roomInput.value = '';
+            }
+        });
+
+        sheet.addEventListener('click', (e) => {
+            if (e.target === sheet) {
+                closeSheet();
+            }
+        });
+
+        closeBtn.addEventListener('click', closeSheet);
+        skipBtn.addEventListener('click', closeSheet);
+
+        saveBtn.addEventListener('click', async () => {
+            if (this.isSavingProfile) return;
+
+            const guestName = nameInput.value.trim();
+            const roomPending = roomPendingCheckbox.checked;
+            const roomNumber = roomPending ? null : roomInput.value.trim();
+
+            this.isSavingProfile = true;
+            saveBtn.disabled = true;
+            skipBtn.disabled = true;
+            closeBtn.disabled = true;
+            saveBtn.textContent = 'Kaydediliyor...';
+
+            try {
+                const res = await ApiService.updateGuestProfile(
+                    this.guestUUID,
+                    {
+                        guest_name: guestName || null,
+                        room_number: roomNumber || null,
+                        room_pending: roomPending,
+                    },
+                    this.getGuestToken()
+                );
+
+                if (res.ok) {
+                    closeSheet();
+                } else {
+                    alert(res.data?.detail || res.error || 'Bilgiler kaydedilemedi.');
+                }
+            } finally {
+                this.isSavingProfile = false;
+                if (document.body.contains(saveBtn)) {
+                    saveBtn.disabled = false;
+                    skipBtn.disabled = false;
+                    closeBtn.disabled = false;
+                    saveBtn.textContent = 'Kaydet';
+                }
+            }
+        });
+
+        document.body.appendChild(sheet);
+        requestAnimationFrame(() => {
+            sheet.style.opacity = '1';
+            if (dialog) dialog.style.transform = 'translateY(0) scale(1)';
+        });
+    }
+
     playNotificationSound() {
         if (this.notificationAudio) {
             this.notificationAudio.currentTime = 0;
@@ -251,6 +436,14 @@ class GuestChatApp {
                     bubble.innerHTML = '<i>This message was deleted</i>';
                 }
             }
+        }
+        else if (payload.type === 'session_meta_updated') {
+            // İleride header'da ad/oda rozeti gösterirsen buradan güncelleyebilirsin.
+            this.currentGuestMeta = {
+                guest_name: payload.guest_name ?? null,
+                room_number: payload.room_number ?? null,
+                status: payload.status || null,
+            };
         }
     }
 

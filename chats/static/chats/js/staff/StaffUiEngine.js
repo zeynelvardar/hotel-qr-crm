@@ -45,6 +45,7 @@ const TRANSLATIONS = {
         new_tag_title: "Add New Tag / Status",
         update_btn: "Update",
         add_btn: "Add",
+        delete_btn: "Delete",
         loading: "Loading...",
         no_staff_found: "No staff members registered.",
         change_pwd_btn: "Change Password",
@@ -98,6 +99,7 @@ const TRANSLATIONS = {
         new_tag_title: "Yeni Etiket / Statü Ekle",
         update_btn: "Güncelle",
         add_btn: "Ekle",
+        delete_btn: "Sil",
         loading: "Yükleniyor...",
         no_staff_found: "Kayıtlı personel bulunamadı.",
         change_pwd_btn: "Şifre Değiş",
@@ -138,7 +140,7 @@ export class StaffUiEngine {
         this.chatMessagesContainer = document.getElementById('staff-chat-messages');
         this.archiveSessionBtn = document.getElementById('archive-session-btn');
         this.cannedBar = document.getElementById('canned-responses-bar');
-        
+
         this.assignInfoBtn = document.getElementById('assign-info-btn');
         this.metaEditDrawer = document.getElementById('meta-edit-drawer');
         this.editGuestNameInput = document.getElementById('edit-guest-name');
@@ -152,7 +154,7 @@ export class StaffUiEngine {
         this.openSettingsBtn = document.getElementById('open-settings-btn');
         this.closeMgmtModalBtn = document.getElementById('close-mgmt-modal-btn');
         this.editingTagId = null;
-        
+
         this.sessions = new Map();
         this.onlineSessions = new Set();
         this.availableTags = [];
@@ -232,11 +234,11 @@ export class StaffUiEngine {
             hex = hex.split('').map(c => c + c).join('');
         }
         if (hex.length !== 6) return '#FFFFFF';
-        
+
         const r = parseInt(hex.substring(0, 2), 16);
         const g = parseInt(hex.substring(2, 4), 16);
         const b = parseInt(hex.substring(4, 6), 16);
-        
+
         const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
         return (yiq >= 160) ? '#1C1C1E' : '#FFFFFF';
     }
@@ -489,7 +491,7 @@ export class StaffUiEngine {
                 const data = await response.json();
                 const guestUrl = data.guest_url;
                 urlInput.value = guestUrl;
-                
+
                 qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(guestUrl)}`;
             } else {
                 urlInput.value = this.t('link_fetch_err');
@@ -535,8 +537,8 @@ export class StaffUiEngine {
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><b>${this.escapeHTML(m.username)}</b><br><small style="color:#7A7E80;">${this.escapeHTML(m.email || '')}</small></td>
-                <td><span style="font-size:10px; background:#e0f2f1; color:#124E52; padding:2px 6px; border-radius:4px; font-weight:700;">${m.role}</span></td>
-                <td><button class="btn-action-small reset-pwd-btn" data-id="${m.id}" data-username="${m.username}">${this.t('change_pwd_btn')}</button></td>
+                <td><span style="font-size:10px; background:#e0f2f1; color:#124E52; padding:2px 6px; border-radius:4px; font-weight:700;">${this.escapeHTML(m.role)}</span></td>
+                <td><button class="btn-action-small reset-pwd-btn" data-id="${this.escapeHTML(m.id)}" data-username="${this.escapeHTML(m.username)}">${this.t('change_pwd_btn')}</button></td>
             `;
             tbody.appendChild(tr);
         });
@@ -579,7 +581,7 @@ export class StaffUiEngine {
                     <b>${this.escapeHTML(cr.title)}</b>
                     <p style="margin:2px 0 0 0; font-size:11px; color:#7A7E80;">${this.escapeHTML(cr.content)}</p>
                 </div>
-                <button class="btn-action-small btn-action-danger delete-canned-btn" data-id="${cr.id}">Sil</button>
+                <button class="btn-action-small btn-action-danger delete-canned-btn" data-id="${this.escapeHTML(cr.id)}">${this.t('delete_btn')}</button>
             `;
             container.appendChild(row);
         });
@@ -601,8 +603,8 @@ export class StaffUiEngine {
         if (!container) return;
         container.innerHTML = '';
 
-        this.availableTags.forEach(t => {
-            const color = t.color_code || '#3B82F6';
+        this.availableTags.forEach(tag => {
+            const color = tag.color_code || '#3B82F6';
             const textColor = this.getContrastColor(color);
 
             const badge = document.createElement('div');
@@ -618,8 +620,8 @@ export class StaffUiEngine {
             badge.style.cursor = 'pointer';
             badge.title = 'Edit name & color';
             badge.innerHTML = `
-                <span class="tag-title-click" data-id="${t.id}">${this.escapeHTML(t.name)} ✎</span>
-                <span class="delete-tag-btn" data-id="${t.id}" style="cursor:pointer; font-size:13px; margin-left:4px; opacity:0.8;">×</span>
+                <span class="tag-title-click" data-id="${this.escapeHTML(tag.id)}">${this.escapeHTML(tag.name)} ✎</span>
+                <span class="delete-tag-btn" data-id="${this.escapeHTML(tag.id)}" style="cursor:pointer; font-size:13px; margin-left:4px; opacity:0.8;">×</span>
             `;
             container.appendChild(badge);
         });
@@ -628,11 +630,11 @@ export class StaffUiEngine {
             span.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const tagId = span.getAttribute('data-id');
-                const tagObj = this.availableTags.find(t => String(t.id) === String(tagId));
+                const tagObj = this.availableTags.find(tag => String(tag.id) === String(tagId));
                 if (!tagObj) return;
 
                 this.editingTagId = tagId;
-                
+
                 const formTitle = document.getElementById('tag-form-title');
                 const nameInput = document.getElementById('new-tag-name');
                 const colorInput = document.getElementById('new-tag-color');
@@ -706,7 +708,7 @@ export class StaffUiEngine {
 
     async loadSessionsForCurrentTab() {
         const allSessions = await StaffApiService.fetchActiveSessions();
-        
+
         if (this.sessionListContainer) {
             this.sessionListContainer.innerHTML = '';
         }
@@ -766,23 +768,23 @@ export class StaffUiEngine {
 
     renderSessionCard(session, moveToTop = false) {
         const existingCard = document.getElementById(`session-card-${session.id}`);
-        
+
         const card = document.createElement('div');
         card.id = `session-card-${session.id}`;
         card.className = `session-card ${this.selectedSessionUUID === session.id ? 'active' : ''}`;
-        
+
         const guestName = session.guest_name || this.t('anonymous_guest');
         const roomNumber = session.room_number ? `${this.t('room_prefix')} ${session.room_number}` : this.t('unassigned_room');
-        
+
         const isArchived = session.status && String(session.status).toUpperCase() === 'ARCHIVED';
-        let badgeHtml = isArchived ? ' <span style="font-size:10px; background:#ff9500; color:#fff; padding:2px 6px; border-radius:4px;">Archive</span>' : '';
+        const badgeHtml = isArchived ? ' <span style="font-size:10px; background:#ff9500; color:#fff; padding:2px 6px; border-radius:4px;">Archive</span>' : '';
 
         let tagsHtml = '';
         if (session.tags && session.tags.length > 0) {
-            session.tags.forEach(t => {
-                const color = t.color_code || '#3B82F6';
+            session.tags.forEach(tag => {
+                const color = tag.color_code || '#3B82F6';
                 const textColor = this.getContrastColor(color);
-                tagsHtml += `<span class="tag-badge" style="background-color: ${color}; color: ${textColor};">${this.escapeHTML(t.name)}</span>`;
+                tagsHtml += `<span class="tag-badge" style="background-color: ${color}; color: ${textColor};">${this.escapeHTML(tag.name)}</span>`;
             });
         }
 
@@ -853,12 +855,10 @@ export class StaffUiEngine {
                 } else {
                     existingCard.replaceWith(card);
                 }
+            } else if (moveToTop) {
+                this.sessionListContainer.prepend(card);
             } else {
-                if (moveToTop) {
-                    this.sessionListContainer.prepend(card);
-                } else {
-                    this.sessionListContainer.appendChild(card);
-                }
+                this.sessionListContainer.appendChild(card);
             }
         }
     }
@@ -906,14 +906,14 @@ export class StaffUiEngine {
         if (this.guestHeaderTags) {
             this.guestHeaderTags.innerHTML = '';
             if (session.tags && session.tags.length > 0) {
-                session.tags.forEach(t => {
-                    const color = t.color_code || '#3B82F6';
+                session.tags.forEach(tag => {
+                    const color = tag.color_code || '#3B82F6';
                     const textColor = this.getContrastColor(color);
                     const badge = document.createElement('span');
                     badge.className = 'tag-badge';
                     badge.style.backgroundColor = color;
                     badge.style.color = textColor;
-                    badge.textContent = t.name;
+                    badge.textContent = tag.name;
                     this.guestHeaderTags.appendChild(badge);
                 });
             }
@@ -956,18 +956,18 @@ export class StaffUiEngine {
             return;
         }
 
-        const activeTagIds = (session.tags || []).map(t => String(t.id));
+        const activeTagIds = (session.tags || []).map(tag => String(tag.id));
 
-        this.availableTags.forEach(t => {
-            const isSelected = activeTagIds.includes(String(t.id));
-            const color = t.color_code || '#3B82F6';
+        this.availableTags.forEach(tag => {
+            const isSelected = activeTagIds.includes(String(tag.id));
+            const color = tag.color_code || '#3B82F6';
             const textColor = this.getContrastColor(color);
 
             const chip = document.createElement('button');
             chip.type = 'button';
             chip.className = `tag-pill-chip ${isSelected ? 'selected' : ''}`;
-            chip.setAttribute('data-tag-id', t.id);
-            chip.textContent = `${isSelected ? '✓ ' : '+ '}${t.name}`;
+            chip.setAttribute('data-tag-id', tag.id);
+            chip.textContent = `${isSelected ? '✓ ' : '+ '}${tag.name}`;
 
             if (isSelected) {
                 chip.style.backgroundColor = color;
@@ -989,7 +989,7 @@ export class StaffUiEngine {
         const session = this.sessions.get(this.selectedSessionUUID);
         if (!session) return;
 
-        let currentTagIds = (session.tags || []).map(t => String(t.id));
+        let currentTagIds = (session.tags || []).map(tag => String(tag.id));
         const targetIdStr = String(tagId);
 
         if (currentTagIds.includes(targetIdStr)) {
@@ -1030,7 +1030,7 @@ export class StaffUiEngine {
         if (!this.chatMessagesContainer) return;
 
         this.chatMessagesContainer.innerHTML = `<div class="empty-state-text">${this.t('loading_messages')}</div>`;
-        
+
         const messages = await StaffApiService.fetchMessages(sessionUUID);
 
         this.chatMessagesContainer.innerHTML = '';
@@ -1063,9 +1063,8 @@ export class StaffUiEngine {
             return '<span class="tick-mark read" title="Seen">✓✓</span>';
         } else if (msg.is_delivered) {
             return '<span class="tick-mark delivered" title="Delivered">✓✓</span>';
-        } else {
-            return '<span class="tick-mark sent" title="Sent">✓</span>';
         }
+        return '<span class="tick-mark sent" title="Sent">✓</span>';
     }
 
     appendMessageBubble(msg) {
@@ -1087,8 +1086,7 @@ export class StaffUiEngine {
             bubble.innerHTML = `<i>${isStaff ? this.t('msg_deleted_staff') : this.t('msg_deleted_guest')}</i>`;
         } else {
             let contentHtml = `<span class="bubble-text">${this.formatMessageText(rawContent)}</span>`;
-            
-            // Çeviri Kutusu: Çeviri orijinal metinle aynı değilse ve doluysa render et
+
             if (msg.content_translated && msg.content_translated.trim().toLowerCase() !== rawContent.trim().toLowerCase()) {
                 const langLabel = (msg.detected_language || msg.lang || 'AUTO').toUpperCase();
                 const boxId = `tr-box-${msgId || Math.random().toString(36).substring(7)}`;
@@ -1097,12 +1095,12 @@ export class StaffUiEngine {
                     <div style="margin-top: 6px;">
                         <button type="button" class="translate-toggle-btn" data-target="${boxId}" title="Toggle Translation" style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; background: rgba(0, 0, 0, 0.06); border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 12px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; color: inherit; line-height: 1.4; transition: all 0.2s ease;">
                             <span style="font-size: 11px;">🌐</span>
-                            <span>${langLabel}</span>
+                            <span>${this.escapeHTML(langLabel)}</span>
                         </button>
                     </div>
                     <div id="${boxId}" class="translated-box hidden" style="display: none; margin-top: 8px; padding: 7px 10px; background: rgba(0, 0, 0, 0.04); border-radius: 8px; border-left: 2.5px solid rgba(0, 0, 0, 0.35); font-size: 13px;">
                         <div style="font-size: 9.5px; font-weight: 700; opacity: 0.65; display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; letter-spacing: 0.4px;">
-                            <span>🌐 ${this.t('auto_translation')} (${langLabel})</span>
+                            <span>🌐 ${this.t('auto_translation')} (${this.escapeHTML(langLabel)})</span>
                             <span style="font-weight: 400; font-size: 8px; opacity: 0.85;">${this.t('translation_disclaimer')}</span>
                         </div>
                         <div class="bubble-text" style="font-weight: 500; line-height: 1.45;">${this.formatMessageText(msg.content_translated)}</div>
@@ -1119,20 +1117,20 @@ export class StaffUiEngine {
         const timeDiv = document.createElement('div');
         timeDiv.className = 'message-time';
         timeDiv.innerHTML = `${this.formatTime(msg.created_at)} ${this.renderTickIcon(msg)}`;
-        
+
         messageRow.appendChild(bubble);
         messageRow.appendChild(timeDiv);
 
         const canModify = isStaff && !msg.is_deleted && msgId && this.isWithin10Minutes(msg.created_at);
-        
+
         if (canModify) {
             const actionContainer = document.createElement('div');
             actionContainer.className = 'msg-actions';
             actionContainer.innerHTML = `
-                <button class="msg-action-btn edit-btn" title="Edit" data-id="${msgId}">
+                <button class="msg-action-btn edit-btn" title="Edit" data-id="${this.escapeHTML(msgId)}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                 </button>
-                <button class="msg-action-btn delete-btn" title="Delete" data-id="${msgId}">
+                <button class="msg-action-btn delete-btn" title="Delete" data-id="${this.escapeHTML(msgId)}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                 </button>
             `;
@@ -1146,7 +1144,7 @@ export class StaffUiEngine {
         if (!msgId || String(msgId).startsWith('temp-')) return;
         const newText = prompt(this.t('edit_prompt'), currentContent);
         if (!newText || newText.trim() === currentContent) return;
-        
+
         const res = await StaffApiService.editMessage(msgId, newText.trim());
         if (!res.success) {
             alert(res.error || this.t('action_error'));
@@ -1162,10 +1160,11 @@ export class StaffUiEngine {
         } else {
             const msgRow = document.querySelector(`[data-message-id="${msgId}"]`);
             if (msgRow) {
+                const isStaff = msgRow.classList.contains('staff');
                 const bubble = msgRow.querySelector('.bubble');
                 if (bubble) {
                     bubble.classList.add('deleted-bubble');
-                    bubble.innerHTML = `<i>${this.t('msg_deleted_staff')}</i>`;
+                    bubble.innerHTML = `<i>${isStaff ? this.t('msg_deleted_staff') : this.t('msg_deleted_guest')}</i>`;
                 }
                 const actions = msgRow.querySelector('.msg-actions');
                 if (actions) actions.remove();
@@ -1283,7 +1282,7 @@ export class StaffUiEngine {
             this.updateHeaderAndFormInfo(updatedSession);
             this.renderSessionCard(updatedSession, false);
 
-            setTimeout(() => { 
+            setTimeout(() => {
                 if (this.metaStatusText) this.metaStatusText.textContent = '';
             }, 2000);
         } else {
@@ -1343,7 +1342,7 @@ export class StaffUiEngine {
         const sessionUUID = payload.session_uuid;
         if (!sessionUUID) return;
 
-        let session = this.sessions.get(sessionUUID);
+        const session = this.sessions.get(sessionUUID);
 
         if (payload.type === 'chat_message') {
             const realMsgId = payload.message_id || payload.id;
@@ -1365,11 +1364,11 @@ export class StaffUiEngine {
                 this.loadSessionsForCurrentTab();
             } else {
                 session.last_message = newMsg;
-                
+
                 if (isGuest && this.selectedSessionUUID !== sessionUUID) {
                     session.unread_count = (session.unread_count || 0) + 1;
                 }
-                
+
                 this.renderSessionCard(session, true);
             }
 
@@ -1378,11 +1377,11 @@ export class StaffUiEngine {
                     const tempRow = this.chatMessagesContainer.querySelector('.message-row.staff[data-message-id^="temp-"]');
                     if (tempRow && realMsgId) {
                         tempRow.setAttribute('data-message-id', realMsgId);
-                        
+
                         if (newMsg.content_translated && newMsg.content_translated.trim().toLowerCase() !== newMsg.content_original.trim().toLowerCase()) {
                             const bubble = tempRow.querySelector('.bubble');
                             if (bubble && !bubble.querySelector('.translated-box')) {
-                                const langLabel = (newMsg.detected_language || 'AUTO').toUpperCase();
+                                const langLabel = this.escapeHTML((newMsg.detected_language || 'AUTO').toUpperCase());
                                 const boxId = `tr-box-${realMsgId}`;
                                 bubble.innerHTML += `
                                     <div style="margin-top: 6px;">
@@ -1418,25 +1417,42 @@ export class StaffUiEngine {
             } else if (isGuest) {
                 this.playNotificationSound();
             }
-        }
-        else if (payload.type === 'message_edited') {
+        } else if (payload.type === 'message_edited') {
             const msgRow = document.querySelector(`[data-message-id="${payload.message_id}"]`);
             if (msgRow) {
                 msgRow.setAttribute('data-content-original', payload.content);
-                const bubble = msgRow.querySelector('.bubble-text');
-                if (bubble) bubble.innerHTML = `${this.formatMessageText(payload.content)} <small class="edited-tag">${this.t('edited_tag')}</small>`;
+                const bubbleText = msgRow.querySelector('.bubble-text');
+                if (bubbleText) {
+                    bubbleText.innerHTML = `${this.formatMessageText(payload.content)} <small class="edited-tag">${this.t('edited_tag')}</small>`;
+                }
             }
-        }
-        else if (payload.type === 'message_deleted') {
+        } else if (payload.type === 'message_deleted') {
             const msgRow = document.querySelector(`[data-message-id="${payload.message_id}"]`);
             if (msgRow) {
+                const isStaff = msgRow.classList.contains('staff');
                 const bubble = msgRow.querySelector('.bubble');
                 if (bubble) {
                     bubble.classList.add('deleted-bubble');
-                    bubble.innerHTML = `<i>${this.t('msg_deleted_staff')}</i>`;
+                    bubble.innerHTML = `<i>${isStaff ? this.t('msg_deleted_staff') : this.t('msg_deleted_guest')}</i>`;
                 }
                 const actions = msgRow.querySelector('.msg-actions');
                 if (actions) actions.remove();
+            }
+        } else if (payload.type === 'session_meta_updated') {
+            if (!session) {
+                this.loadSessionsForCurrentTab();
+                return;
+            }
+
+            session.guest_name = payload.guest_name ?? null;
+            session.room_number = payload.room_number ?? null;
+            if (payload.status) session.status = payload.status;
+            if (payload.updated_at) session.updated_at = payload.updated_at;
+
+            this.sessions.set(sessionUUID, session);
+            this.renderSessionCard(session, false);
+            if (this.selectedSessionUUID === sessionUUID) {
+                this.updateHeaderAndFormInfo(session);
             }
         }
     }
@@ -1479,12 +1495,12 @@ export class StaffUiEngine {
 
     formatMessageText(text) {
         if (!text) return '';
-        
+
         let formatted = this.escapeHTML(text);
 
         const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/g;
         formatted = formatted.replace(urlRegex, (url) => {
-            let href = url.startsWith('www.') ? 'http://' + url : url;
+            const href = url.startsWith('www.') ? 'http://' + url : url;
             return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="chat-link">${url}</a>`;
         });
 

@@ -5,16 +5,17 @@ HTTP istek/yanıt ve yetkilendirme katmanı
 
 from typing import Any
 
+from django.core import signing
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models.query import QuerySet
-from django.shortcuts import render # html template'i ve bağlam verisini birleştirip HttpResponse nesnesi olarak döndüren fonksiyon
+from django.shortcuts import render, get_object_or_404 # html template'i ve bağlam verisini birleştirip HttpResponse nesnesi olarak döndüren fonksiyon
 from django.views.decorators.cache import never_cache
 
 from rest_framework import status, viewsets
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -22,12 +23,14 @@ from .models import ChatSession, Message, Tag
 from .selectors import get_hotel_chat_sessions, get_session_messages
 from .serializers import (
     ChatSessionSerializer,
+    GuestProfileUpdateSerializer,
     MessageSerializer,
     MessageUpdateSerializer,
     SessionUpdateSerializer,
     TagSerializer,
 )
 from .services.chat_service import ChatService, MessageService
+from .services.token_service import GuestTokenService
 
 
 class CsrfExemptSessionAuthentication(SessionAuthentication):
@@ -218,3 +221,73 @@ def guest_chat_view(request, session_uuid=None):
 def staff_cockpit_view(request):
     """Personel kokpit arayüzü. @login_required ve @never_cache ile kesin güvenli ve önbelleksiz sunulur."""
     return render(request, "staff_chat.html")
+
+
+def _extract_guest_token(request: Request) -> str | None:
+    header_token = request.headers.get("X-Guest-Token")
+    if header_token:
+        return header_token.strip()
+    query_token = request.query_params.get("token")
+    if query_token:
+        return query_token.strip()
+    body_token = request.data.get("token") if isinstance(request.data, dict) else None
+    return body_token.strip() if isinstance(body_token, str) and body_token.strip() else None
+
+@api_view(["PATCH", "POST"])
+@permission_classes([AllowAny])
+def guest_profile_update_view(request: Request, session_uuid) -> Response:
+    """Misafirin ad soyad ve oda numarasını (opsiyonel) günceller."""
+    session = get_object_or_404(ChatSession, pk=session_uuid)
+
+    token = _extract_guest_token(request)
+    if not token:
+        return Response(
+            {"detail": "Misafir oturum token'ı zorunludur."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    try:
+        payload = GuestTokenService.decode_token(token)
+    except signing.BadSignature:
+        return Response(
+            {"detail": "Geçersiz veya süresi dolmuş oturum token'ı."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if str(payload.get("hotel_id")) != str(session.hotel_id):
+        return Response(
+            {"detail": "Token bu otele ait değil."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if session.status == ChatSession.Status.ARCHIVED:
+        return Response(
+            {"detail": "Arşivlenmiş oturum güncellenemez."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    serializer = GuestProfileUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    cleaned = serializer.validated_data
+
+    room_touched = ("room_number" in request.data) or bool(cleaned.get("room_pending"))
+    target_room = cleaned.get("cleaned_room_number") if room_touched else session.room_number
+
+    guest_touched = "guest_name" in request.data
+    target_guest_name = cleaned.get("guest_name") if guest_touched else session.guest_name
+
+    updated_session = ChatService.update_guest_profile(
+        session=session,
+        guest_name=target_guest_name,
+        room_number=target_room,
+    )
+
+    return Response(
+        {
+            "session_uuid": str(updated_session.pk),
+            "guest_name": updated_session.guest_name,
+            "room_number": updated_session.room_number,
+            "status": updated_session.status,
+        },
+        status=status.HTTP_200_OK,
+    )

@@ -33,10 +33,10 @@ export class StorageService {
 
         let guestUUID = localStorage.getItem(GUEST_UUID_KEY);
         if (!guestUUID) {
-            guestUUID = typeof crypto.randomUUID === 'function' 
-                ? crypto.randomUUID() 
+            guestUUID = typeof crypto.randomUUID === 'function'
+                ? crypto.randomUUID()
                 : this._generateFallbackUUID();
-                
+
             localStorage.setItem(GUEST_UUID_KEY, guestUUID);
             localStorage.setItem(GUEST_SESSION_TIME_KEY, String(now));
         }
@@ -52,6 +52,16 @@ export class StorageService {
     static resetGuestUUID() {
         this.resetGuestSession();
         localStorage.removeItem(GUEST_TOKEN_KEY);
+    }
+
+    static hasPromptedGuestProfile(guestUUID) {
+        if (!guestUUID) return false;
+        return localStorage.getItem(`guest_profile_prompted_${guestUUID}`) === '1';
+    }
+
+    static markGuestProfilePrompted(guestUUID) {
+        if (!guestUUID) return;
+        localStorage.setItem(`guest_profile_prompted_${guestUUID}`, '1');
     }
 
     static _generateFallbackUUID() {

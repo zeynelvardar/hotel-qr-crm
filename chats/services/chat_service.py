@@ -4,7 +4,7 @@ Sohbet oturumu ve mesaj iş kuralları (Business Logic) ve WebSocket bildirim se
 """
 
 from datetime import time
-from typing import Any
+from typing import Any, Optional
 
 from asgiref.sync import async_to_sync # asenkron bir fonksiyonu senkron bir fonksiyon içinde çağırmamızı sağlar.
 from channels.layers import get_channel_layer # http katmanıyla websocket katmanını birbirine bağlayan nesne
@@ -84,6 +84,45 @@ class ChatService:
         session.status = target_status
         session.save(update_fields=["status", "updated_at"])  
         return session
+
+    @classmethod
+    @transaction.atomic
+    def update_guest_profile(
+        cls,
+        session: ChatSession,
+        guest_name: Optional[str],
+        room_number: Optional[str],
+    ) -> ChatSession:
+        session.guest_name = guest_name
+        session.room_number = room_number
+        session.save(update_fields=["guest_name", "room_number", "updated_at"])
+
+        transaction.on_commit(
+            lambda: cls._broadcast_session_meta_event(session)
+        )
+        return session
+
+    @staticmethod
+    def _broadcast_session_meta_event(session: ChatSession) -> None:
+        """Misafir ve personel WebSocket gruplarına oturum meta güncellemesini gönderir"""
+        channel_layer = get_channel_layer()
+        if not channel_layer or not session.hotel_id:
+            return
+
+        payload = {
+            "type": "session_meta_updated",
+            "session_uuid": str(session.pk),
+            "guest_name": session.guest_name,
+            "room_number": session.room_number,
+            "status": session.status,
+            "updated_at": session.updated_at.isoformat() if session.updated_at else None,
+        }
+
+        guest_group = f"session_{session.pk}"
+        staff_group = f"hotel_{session.hotel_id}_staff"
+
+        async_to_sync(channel_layer.group_send)(guest_group, payload)
+        async_to_sync(channel_layer.group_send)(staff_group, payload)
     
 
 class MessageService:
@@ -124,7 +163,7 @@ class MessageService:
         """10 dakika kuralını kontrol ederek mesajı soft-delete yapar ve yayınlar"""
         if not message.can_be_edited_or_deleted_by_staff():
             raise PermissionDenied(
-                "Mesaj silinemedi (10 dakika sınırı aşılmış olabilir.)"
+                "Mesaj silinemedi (10 dakika sınırı aşılmış olabilir)."
             )
 
         message.is_deleted = True

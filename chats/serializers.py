@@ -166,3 +166,30 @@ class SessionUpdateSerializer(serializers.ModelSerializer):
                 "check_out_date": "Çıkış tarihi, giriş tarihinden önce olamaz."
             })
         return attrs
+
+
+class GuestProfileUpdateSerializer(serializers.Serializer):
+    guest_name = serializers.CharField(
+        max_length=120, required=False, allow_blank=True, allow_null=True
+    )
+    room_number = serializers.CharField(
+        max_length=20, required=False, allow_blank=True, allow_null=True
+    )
+    room_pending = serializers.BooleanField(required=False, default=False)
+
+    def validate_guest_name(self, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        room_pending = attrs.get("room_pending", False)
+        raw_room = attrs.get("room_number")
+
+        if room_pending or raw_room is None:
+            attrs["cleaned_room_number"] = None
+        else:
+            cleaned = raw_room.strip().upper()
+            attrs["cleaned_room_number"] = cleaned or None
+        return attrs
