@@ -201,14 +201,23 @@ git clone https://github.com/zeynelvardar/hotel-qr-crm.git
 cd hotel-qr-crm
 ~~~
 
-### 3. Create the environment file
+### 3. Create the environment file and Generate a Secret Key for Django
 
 ~~~bash
 # Linux / macOS / Git Bash
 cp .env.example .env
+SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(64))' 2>/dev/null || openssl rand -base64 48 | tr -d '\n')
+sed -i.bak "s|^SECRET_KEY=.*|SECRET_KEY=${SECRET_KEY}|" .env && rm -f .env.bak
+grep '^SECRET_KEY=' .env
 
 # Windows PowerShell
 Copy-Item .env.example .env
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 48
+$rng.GetBytes($bytes)
+$rng.Dispose()
+$key = [Convert]::ToBase64String($bytes)
+(Get-Content .env) -replace '^SECRET_KEY=.*', "SECRET_KEY=$key" | Set-Content .env
 ~~~
 
 Open `.env` and review the values. The defaults work for local development. For **production**, you must change:
@@ -221,11 +230,6 @@ Open `.env` and review the values. The defaults work for local development. For 
 | `ALLOWED_HOSTS` | Your domain(s) |
 | `CSRF_TRUSTED_ORIGINS` | Your full origin(s), e.g. `https://chat.example.com` |
 
-Generate a secret key:
-
-~~~bash
-python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"
-~~~
 
 ### 4. Build and start the stack
 
