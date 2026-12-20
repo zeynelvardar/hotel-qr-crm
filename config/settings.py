@@ -4,6 +4,7 @@ from datetime import timedelta
 import environ
 from django.utils.translation import gettext_lazy as _
 
+
 # ==========================================================
 # PATH & ENVIRONMENT
 # ==========================================================
@@ -13,7 +14,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DEBUG=(bool, False),
     SECRET_KEY=(str, 'django-insecure-production-ready-default-key'),
-    ALLOWED_HOSTS=(list, ['127.0.0.1', 'localhost', 'web']),
+    ALLOWED_HOSTS=(list, ['127.0.0.1', 'localhost', 'web', '192.168.137.1']),
     CSRF_TRUSTED_ORIGINS=(list, []),
     REDIS_HOST=(str, 'redis'),
     REDIS_PORT=(int, 6379),
@@ -27,7 +28,7 @@ env = environ.Env(
 )
 
 # Read the .env file (if it exists)
-environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
+env.read_env(os.path.join(BASE_DIR, '.env'))
 
 # ==========================================================
 # SECURITY & SESSION MANAGEMENT
@@ -43,6 +44,8 @@ DEFAULT_CSRF_TRUSTED_ORIGINS: list[str] = [
     'http://localhost:8000',
     'http://127.0.0.1',
     'http://localhost',
+    'http://192.168.137.1',
+    'http://192.168.137.1:8000',
 ]
 CSRF_TRUSTED_ORIGINS = list(set(DEFAULT_CSRF_TRUSTED_ORIGINS + env.list('CSRF_TRUSTED_ORIGINS')))
 

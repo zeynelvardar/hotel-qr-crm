@@ -15,8 +15,12 @@ class GuestChatApp {
         this.isSending = false;
         this.isSavingProfile = false;
 
+        // true: kullanıcı listenin en altında (veya çok yakınında) -> yeni içerik/klavye değişiminde alta yapış
+        this.stickToBottom = true;
+
         this.appContainer = document.getElementById('app-container');
         this.messageContainer = document.getElementById('chat-messages');
+        this.messageForm = document.getElementById('message-form');
         this.messageInput = document.getElementById('message-input');
         this.sendBtn = document.getElementById('send-btn');
         this.statusDot = document.getElementById('status-dot');
@@ -42,35 +46,51 @@ class GuestChatApp {
         this.maybeOpenGuestProfileSheet();
     }
 
+    /**
+     * Konteyner yüksekliği/konumu visualViewport'a bağlanır.
+     * - Yükseklik değiştiğinde (klavye açıldı/kapandı) yalnızca kullanıcı alta yapışıksa alta kaydırılır;
+     *   aksi halde scrollTop dokunulmaz, yani kullanıcının baktığı konum sabit kalır.
+     * - visualViewport "scroll" olayı sadece konumu (offsetTop) günceller, sohbeti kaydırmaz.
+     * - window.scrollTo(0,0) zorlaması kaldırıldı (iOS'un kendi kaydırmasıyla çakışıyordu).
+     */
     setupVisualViewport() {
         const root = document.documentElement;
+        const vv = window.visualViewport;
+        let rafId = 0;
+        let lastHeight = 0;
 
-        const updateViewport = () => {
-            if (window.visualViewport) {
-                const height = window.visualViewport.height;
-                const offsetTop = window.visualViewport.offsetTop;
+        const apply = () => {
+            rafId = 0;
+            const height = vv ? vv.height : window.innerHeight;
+            const offsetTop = vv ? vv.offsetTop : 0;
 
-                window.scrollTo(0, 0);
-                document.body.scrollTop = 0;
+            root.style.setProperty('--viewport-height', `${Math.round(height)}px`);
+            root.style.setProperty('--keyboard-offset', `${Math.round(offsetTop)}px`);
 
-                root.style.setProperty('--viewport-height', `${height}px`);
-                root.style.setProperty('--keyboard-offset', `${offsetTop}px`);
-            } else {
-                root.style.setProperty('--viewport-height', `${window.innerHeight}px`);
-                root.style.setProperty('--keyboard-offset', '0px');
+            const keyboardOpen = vv ? (window.innerHeight - vv.height) > 120 : false;
+            root.classList.toggle('keyboard-open', keyboardOpen);
+
+            if (Math.abs(height - lastHeight) > 1) {
+                lastHeight = height;
+                if (this.stickToBottom) {
+                    // Yükseklik geçişi (CSS transition) boyunca kare kare alta sabitle
+                    this.pinDuringTransition();
+                }
             }
-
-            this.scrollToBottom();
         };
 
-        if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', updateViewport);
-            window.visualViewport.addEventListener('scroll', updateViewport);
+        const schedule = () => {
+            if (!rafId) rafId = requestAnimationFrame(apply);
+        };
+
+        if (vv) {
+            vv.addEventListener('resize', schedule);
+            vv.addEventListener('scroll', schedule);
         } else {
-            window.addEventListener('resize', updateViewport);
+            window.addEventListener('resize', schedule);
         }
 
-        updateViewport();
+        apply();
     }
 
     checkNotificationPermission() {
@@ -134,28 +154,38 @@ class GuestChatApp {
         document.addEventListener('touchstart', unlockInteractions);
         document.addEventListener('keydown', unlockInteractions);
 
-        this.sendBtn.addEventListener('click', () => this.handleSendMessage());
+        // Kullanıcı listenin altına yakın mı? (yalnızca gerçek scroll olaylarında güncellenir)
+        this.messageContainer.addEventListener('scroll', () => {
+            const el = this.messageContainer;
+            this.stickToBottom = (el.scrollHeight - el.scrollTop - el.clientHeight) < 80;
+        }, { passive: true });
+
+        // Gönder: <form> submit (düğme + klavyedeki "Gönder/Enter")
+        this.messageForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            this.handleSendMessage();
+        });
+
+        // Düğmeye dokunmak input'u blur ettirmesin -> klavye açık kalır
+        ['pointerdown', 'mousedown'].forEach((type) => {
+            this.sendBtn.addEventListener(type, (e) => e.preventDefault());
+        });
 
         this.messageInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 this.handleSendMessage();
             }
         });
 
-        this.messageInput.addEventListener('focus', () => {
-            setTimeout(() => {
-                window.scrollTo(0, 0);
-                document.body.scrollTop = 0;
-                this.scrollToBottom();
-            }, 50);
-        });
-
+        // Klavye kapanınca iOS sayfayı kaydırılmış bırakırsa sıfırla (yalnızca gerekiyorsa)
         this.messageInput.addEventListener('blur', () => {
             setTimeout(() => {
-                window.scrollTo(0, 0);
-                document.body.scrollTop = 0;
-            }, 50);
+                const vv = window.visualViewport;
+                if (window.scrollY || (vv && vv.offsetTop)) {
+                    window.scrollTo(0, 0);
+                }
+            }, 100);
         });
 
         // Translation Panel Toggle Delegation
@@ -205,6 +235,7 @@ class GuestChatApp {
             opacity: 0; transition: opacity 0.2s ease;
         `;
 
+        // font-size 16px: iOS'un odakta otomatik zoom yapmasını önler
         sheet.innerHTML = `
             <div role="dialog" aria-modal="true" aria-labelledby="gp-title" style="
                 width: 100%; max-width: 400px;
@@ -235,9 +266,9 @@ class GuestChatApp {
 
                 <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
                     <input id="gp-name" type="text" placeholder="Full Name (optional)" value="${this.escapeHTML(prefill.guest_name || '')}"
-                        style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; color: #0f172a; background: #fff; outline: none;">
+                        style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 16px; color: #0f172a; background: #fff; outline: none;">
                     <input id="gp-room" type="text" placeholder="Room No. (e.g. 402, Villa 3)" value="${this.escapeHTML(prefill.room_number || '')}"
-                        style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; color: #0f172a; background: #fff; outline: none;">
+                        style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 16px; color: #0f172a; background: #fff; outline: none;">
                 </div>
 
                 <label style="
@@ -267,8 +298,18 @@ class GuestChatApp {
         `;
 
         const dialog = sheet.querySelector('[role="dialog"]');
+
+        // Modal açıkken arkadaki sohbet odaklanamaz: iOS klavye çubuğundaki ^ v okları
+        // arkadaki #message-input'a gitmez, ekran okuyucu da arka planı okumaz.
+        const setBackgroundInert = (value) => {
+            if (this.appContainer) {
+                this.appContainer.toggleAttribute('inert', value);
+            }
+        };
+
         const closeSheet = () => {
             StorageService.markGuestProfilePrompted(this.guestUUID);
+            setBackgroundInert(false);
             sheet.style.opacity = '0';
             if (dialog) dialog.style.transform = 'translateY(8px) scale(0.98)';
             setTimeout(() => sheet.remove(), 180);
@@ -352,6 +393,7 @@ class GuestChatApp {
         });
 
         document.body.appendChild(sheet);
+        setBackgroundInert(true);
         requestAnimationFrame(() => {
             sheet.style.opacity = '1';
             if (dialog) dialog.style.transform = 'translateY(0) scale(1)';
@@ -371,7 +413,7 @@ class GuestChatApp {
         const messages = await ApiService.fetchMessageHistory(this.guestUUID);
         if (Array.isArray(messages) && messages.length > 0) {
             messages.forEach(msg => this.renderMessageBubble(msg));
-            this.scrollToBottom();
+            this.scrollToBottom({ force: true });
         }
     }
 
@@ -411,6 +453,7 @@ class GuestChatApp {
                     created_at: payload.created_at || new Date().toISOString()
                 });
 
+                // Yalnızca kullanıcı altta ise kaydırır; eski mesajları okuyanı rahatsız etmez
                 this.scrollToBottom();
                 this.playNotificationSound();
 
@@ -447,20 +490,25 @@ class GuestChatApp {
         }
     }
 
+    /** Odağı #message-input üzerinde tutar (klavye açık kalır). Jest içinde senkron çağrılmalı. */
+    keepInputFocus() {
+        if (document.activeElement !== this.messageInput) {
+            this.messageInput.focus({ preventScroll: true });
+        }
+    }
+
     handleSendMessage() {
         if (this.isSending) return;
 
         const content = this.messageInput.value.trim();
-        if (!content) return;
+        if (!content || !this.wsManager) {
+            this.keepInputFocus();
+            return;
+        }
 
         this.isSending = true;
-        this.sendBtn.disabled = true;
 
-        const payload = {
-            message: content
-        };
-
-        const success = this.wsManager.send(payload);
+        const success = this.wsManager.send({ message: content });
         if (success) {
             this.renderMessageBubble({
                 sender_type: 'GUEST',
@@ -469,12 +517,15 @@ class GuestChatApp {
             });
 
             this.messageInput.value = '';
-            this.scrollToBottom();
+            this.scrollToBottom({ force: true });
         }
 
+        // Senkron: kullanıcı jestinin içinde, DOM güncellemesinden hemen sonra
+        this.keepInputFocus();
+
+        // Çift gönderimi engelle (düğmeyi disable etmeden; disable odak/dokunma akışını bozuyordu)
         setTimeout(() => {
             this.isSending = false;
-            this.sendBtn.disabled = false;
         }, 300);
     }
 
@@ -564,12 +615,36 @@ class GuestChatApp {
         }
     }
 
-    scrollToBottom() {
-        requestAnimationFrame(() => {
-            if (this.messageContainer) {
-                this.messageContainer.scrollTop = this.messageContainer.scrollHeight;
-            }
-        });
+    /** Yükseklik geçişi boyunca (ms) her karede alta sabitler: liste sıçramaz. */
+    pinDuringTransition(duration = 420) {
+        const el = this.messageContainer;
+        if (!el) return;
+        const end = performance.now() + duration;
+        const tick = () => {
+            if (!this.stickToBottom) return;
+            el.scrollTop = el.scrollHeight;
+            if (performance.now() < end) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    }
+
+    /** Anında (animasyonsuz) alta kaydırır. */
+    pinToBottomNow() {
+        const el = this.messageContainer;
+        if (!el) return;
+        el.scrollTop = el.scrollHeight;
+        // Layout oturduktan sonra bir kez daha (görsel/font geç yüklenmesi için)
+        requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+    }
+
+    /**
+     * @param {{force?: boolean}} opts force=true: kullanıcı nerede olursa olsun alta git
+     *        (kendi mesajı, ilk yükleme). Aksi halde yalnızca alta yapışıksa kaydırır.
+     */
+    scrollToBottom({ force = false } = {}) {
+        if (force) this.stickToBottom = true;
+        if (!this.stickToBottom) return;
+        requestAnimationFrame(() => this.pinToBottomNow());
     }
 
     formatTime(dateString) {

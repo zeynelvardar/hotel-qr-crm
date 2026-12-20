@@ -5,7 +5,7 @@
 {% block title %}{% trans "Guest Assistant" %}{% endblock %}
 
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'chats/css/ios_guest.css' %}?v=2.1">
+    <link rel="stylesheet" href="{% static 'chats/css/ios_guest.css' %}?v=2.2">
     <style>
         .hidden { display: none !important; }
     </style>
@@ -30,21 +30,31 @@
             <!-- Messages rendered dynamically via apps.js -->
         </main>
 
-        <!-- iOS Glassmorphic Input Bar -->
-        <footer class="ios-input-bar">
+        <!-- iOS Glassmorphic Input Bar (single form: Enter / send button both submit) -->
+        <form class="ios-input-bar" id="message-form" action="#" autocomplete="off" novalidate>
             <div class="ios-input-wrapper">
-                <input type="text" id="message-input" placeholder="{% trans 'How may we assist you?' %}" autocomplete="off" />
+                <input
+                    type="text"
+                    id="message-input"
+                    name="message"
+                    placeholder="{% trans 'How may we assist you?' %}"
+                    aria-label="{% trans 'How may we assist you?' %}"
+                    autocomplete="off"
+                    autocapitalize="sentences"
+                    enterkeyhint="send"
+                    inputmode="text"
+                />
             </div>
-            <button class="send-btn" id="send-btn" aria-label="{% trans 'Send' %}">
-                <svg viewBox="0 0 24 24">
+            <button type="submit" class="send-btn" id="send-btn" aria-label="{% trans 'Send' %}">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 1z"/>
                 </svg>
             </button>
-        </footer>
+        </form>
     </div>
 {% endblock %}
 
 {% block extra_scripts %}
     <!-- Modular JS Orchestrator -->
-    <script type="module" src="{% static 'chats/js/guest/apps.js' %}?v=2.1"></script>
+    <script type="module" src="{% static 'chats/js/guest/apps.js' %}?v=2.2"></script>
 {% endblock %}
