@@ -1,10 +1,8 @@
-cat << 'EOF' > .gitignore
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
-
 *.so
-
 .Python
 build/
 develop-eggs/
@@ -22,25 +20,28 @@ wheels/
 .installed.cfg
 *.egg
 
+# Ortam / gizli dosyalar
 .env
 .venv
 venv/
 ENV/
 env/
 
+# Veritabanı ve yüklenen dosyalar
 *.sqlite3
 db.sqlite3
 media/
 staticfiles/
 
+# Loglar ve geçici dosyalar
 *.log
 proje_yapisi.txt
 *docker logu*.txt
 *docker_logu*.txt
 
+# IDE / OS
 .idea/
 .vscode/
 *.swp
 *.swo
 .DS_Store
-EOF

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from datetime import timedelta
 import environ
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
 
@@ -38,6 +39,13 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
+# Production'da güvensiz SECRET_KEY ile açılmasını engelle
+if not DEBUG and SECRET_KEY.startswith('django-insecure'):
+    raise ImproperlyConfigured(
+        "DEBUG=False iken güvensiz SECRET_KEY kullanılamaz. "
+        ".env dosyasında yeni bir SECRET_KEY belirleyin."
+    )
+
 # Dynamic and default CSRF trusted origins (Type-Safe)
 DEFAULT_CSRF_TRUSTED_ORIGINS: list[str] = [
     'http://127.0.0.1:8000',
@@ -50,6 +58,7 @@ DEFAULT_CSRF_TRUSTED_ORIGINS: list[str] = [
 CSRF_TRUSTED_ORIGINS = list(set(DEFAULT_CSRF_TRUSTED_ORIGINS + env.list('CSRF_TRUSTED_ORIGINS')))
 
 SESSION_COOKIE_SAMESITE = env('SESSION_COOKIE_SAMESITE')
+# Nginx'in X-Forwarded-Proto başlığını set ettiği varsayılır
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Session policies
@@ -124,6 +133,7 @@ INSTALLED_APPS = [
 
     # Third-party
     'rest_framework',
+    'rest_framework.authtoken',  # TokenAuthentication için gerekli
     'channels',
     'axes',
 
@@ -163,6 +173,10 @@ AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 AXES_LOCKOUT_TEMPLATE = 'admin/login.html'
+
+# Nginx arkasında gerçek istemci IP'sini oku (aksi halde herkes nginx IP'si görünür)
+AXES_IPWARE_PROXY_COUNT = 1
+AXES_IPWARE_META_PRECEDENCE_ORDER = ['HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR']
 
 TEMPLATES = [
     {
@@ -214,12 +228,22 @@ STATICFILES_DIRS = []
 if (BASE_DIR / 'static').exists():
     STATICFILES_DIRS.append(BASE_DIR / 'static')
 
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# DEBUG'da manifest zorunluluğu yok (collectstatic çalışmadan da sayfalar açılır)
+_STATICFILES_BACKEND = (
+    "whitenoise.storage.CompressedStaticFilesStorage"
+    if DEBUG
+    else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+)
+
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "BACKEND": _STATICFILES_BACKEND,
     },
 }
 
