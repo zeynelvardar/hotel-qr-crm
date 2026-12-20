@@ -17,6 +17,7 @@ class GuestChatApp {
 
         // true: kullanıcı listenin en altında (veya çok yakınında) -> yeni içerik/klavye değişiminde alta yapış
         this.stickToBottom = true;
+        this._resetScrollTimer = 0;
 
         this.appContainer = document.getElementById('app-container');
         this.messageContainer = document.getElementById('chat-messages');
@@ -39,6 +40,7 @@ class GuestChatApp {
 
     async init() {
         this.setupVisualViewport();
+        this.setupNoScrollFocus();
         this.bindEvents();
         this.checkNotificationPermission();
         await this.loadPastMessages();
@@ -47,35 +49,136 @@ class GuestChatApp {
     }
 
     /**
-     * Konteyner yüksekliği/konumu visualViewport'a bağlanır.
-     * - Yükseklik değiştiğinde (klavye açıldı/kapandı) yalnızca kullanıcı alta yapışıksa alta kaydırılır;
-     *   aksi halde scrollTop dokunulmaz, yani kullanıcının baktığı konum sabit kalır.
-     * - visualViewport "scroll" olayı sadece konumu (offsetTop) günceller, sohbeti kaydırmaz.
-     * - window.scrollTo(0,0) zorlaması kaldırıldı (iOS'un kendi kaydırmasıyla çakışıyordu).
+     * KÖK NEDEN ÇÖZÜMÜ:
+     * iOS Safari, input'a dokunulunca görsel viewport'u kendisi yukarı kaydırır
+     * (başlığın kaçıp geri gelmesi). Bunu engellemek için ilk dokunuşta native odaklanmayı
+     * iptal edip focus({ preventScroll: true }) ile kendimiz odaklanırız.
+     * Input zaten odaktaysa dokunuşa karışmayız (imleç konumlandırma normal çalışır).
+     */
+    setupNoScrollFocus() {
+        const input = this.messageInput;
+        if (!input) return;
+
+        input.addEventListener('touchend', (e) => {
+            if (document.activeElement === input) return;
+            if (e.changedTouches && e.changedTouches.length > 1) return;
+            e.preventDefault();
+            input.focus({ preventScroll: true });
+            const end = input.value.length;
+            try { input.setSelectionRange(end, end); } catch (_) { /* yoksay */ }
+        }, { passive: false });
+    }
+
+    /**
+     * Konteyner, görsel viewport'a (visualViewport) yapıştırılır.
+     * - Normalde Safari kaydırması engellendiği için offsetTop = 0 kalır.
+     * - Yine de kayma olursa (yedek) konteyner transform ile her karede izler.
+     * - Klavye AÇILIRKEN yükseklik JS ile kare kare küçültülür; aynı karede scrollTop alta sabitlenir.
+     * - Klavye KAPANIRKEN yükseklik anında uygulanır.
+     * - Klavye kapandıktan sonra sayfa kaymış kalırsa, bir kez sıfırlanır.
      */
     setupVisualViewport() {
         const root = document.documentElement;
         const vv = window.visualViewport;
+        const container = this.appContainer;
         let rafId = 0;
-        let lastHeight = 0;
+        let animId = 0;
+        let trackId = 0;
+        let trackUntil = 0;
+        let lastTop = null;
+        let currentHeight = 0;   // ekrana şu an uygulanan yükseklik
+        let targetHeight = 0;    // ulaşılmak istenen yükseklik
+
+        // Konteyneri görsel viewport'un üst kenarına yapıştırır (senkron, gecikmesiz)
+        const syncOffset = () => {
+            const top = vv ? vv.offsetTop : 0;
+            if (top === lastTop) return;
+            lastTop = top;
+            root.style.setProperty('--keyboard-offset', `${top}px`);
+            if (container) {
+                container.style.transform = top ? `translate3d(0, ${top}px, 0)` : '';
+            }
+        };
+
+        // Odak/klavye geçişi boyunca her karede offsetTop'u izle (olaylar geç/seyrek gelebilir)
+        const track = (duration = 900) => {
+            trackUntil = performance.now() + duration;
+            if (trackId) return;
+            const tick = () => {
+                syncOffset();
+                if (performance.now() < trackUntil) {
+                    trackId = requestAnimationFrame(tick);
+                } else {
+                    trackId = 0;
+                }
+            };
+            trackId = requestAnimationFrame(tick);
+        };
+
+        const writeHeight = (h) => {
+            currentHeight = h;
+            root.style.setProperty('--viewport-height', `${Math.round(h)}px`);
+            if (this.stickToBottom && this.messageContainer) {
+                this.messageContainer.scrollTop = this.messageContainer.scrollHeight;
+            }
+        };
+
+        const cancelAnim = () => {
+            if (animId) {
+                cancelAnimationFrame(animId);
+                animId = 0;
+            }
+        };
+
+        // Klavye eğrisine yakın ease-out; süre iOS klavyesine yakın (~250ms)
+        const animateHeight = (from, to, duration = 250) => {
+            cancelAnim();
+            const start = performance.now();
+            const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+            const step = (now) => {
+                const t = Math.min(1, (now - start) / duration);
+                writeHeight(from + (to - from) * easeOut(t));
+                syncOffset();
+                if (t < 1) {
+                    animId = requestAnimationFrame(step);
+                } else {
+                    animId = 0;
+                    writeHeight(to);
+                }
+            };
+            animId = requestAnimationFrame(step);
+        };
 
         const apply = () => {
             rafId = 0;
             const height = vv ? vv.height : window.innerHeight;
             const offsetTop = vv ? vv.offsetTop : 0;
 
-            root.style.setProperty('--viewport-height', `${Math.round(height)}px`);
-            root.style.setProperty('--keyboard-offset', `${Math.round(offsetTop)}px`);
+            syncOffset();
 
             const keyboardOpen = vv ? (window.innerHeight - vv.height) > 120 : false;
             root.classList.toggle('keyboard-open', keyboardOpen);
 
-            if (Math.abs(height - lastHeight) > 1) {
-                lastHeight = height;
-                if (this.stickToBottom) {
-                    // Yükseklik geçişi (CSS transition) boyunca kare kare alta sabitle
-                    this.pinDuringTransition();
-                }
+            // Klavye kapandıysa ve sayfa kaymış kaldıysa, bir kez sıfırla
+            if (!keyboardOpen && (window.scrollY || offsetTop)) {
+                clearTimeout(this._resetScrollTimer);
+                this._resetScrollTimer = setTimeout(() => window.scrollTo(0, 0), 350);
+            }
+
+            if (Math.abs(height - targetHeight) <= 1) return;
+            const previousTarget = targetHeight;
+            targetHeight = height;
+
+            if (!previousTarget) {
+                // İlk açılış: animasyonsuz
+                writeHeight(height);
+            } else if (height < currentHeight) {
+                // Klavye açılıyor: JS ile yumuşak küçült
+                animateHeight(currentHeight, height);
+            } else {
+                // Klavye kapanıyor / büyüme: anında
+                cancelAnim();
+                writeHeight(height);
             }
         };
 
@@ -84,11 +187,22 @@ class GuestChatApp {
         };
 
         if (vv) {
-            vv.addEventListener('resize', schedule);
-            vv.addEventListener('scroll', schedule);
+            vv.addEventListener('resize', () => {
+                syncOffset();
+                track(900);
+                schedule();
+            });
+            vv.addEventListener('scroll', () => {
+                syncOffset(); // senkron: bir kare gecikme olmasın
+                schedule();
+            });
         } else {
             window.addEventListener('resize', schedule);
         }
+
+        // Odak değişiminde Safari'nin kaydırması başlamadan izlemeyi başlat (yedek)
+        document.addEventListener('focusin', () => track(900));
+        document.addEventListener('focusout', () => track(900));
 
         apply();
     }
@@ -176,16 +290,6 @@ class GuestChatApp {
                 e.preventDefault();
                 this.handleSendMessage();
             }
-        });
-
-        // Klavye kapanınca iOS sayfayı kaydırılmış bırakırsa sıfırla (yalnızca gerekiyorsa)
-        this.messageInput.addEventListener('blur', () => {
-            setTimeout(() => {
-                const vv = window.visualViewport;
-                if (window.scrollY || (vv && vv.offsetTop)) {
-                    window.scrollTo(0, 0);
-                }
-            }, 100);
         });
 
         // Translation Panel Toggle Delegation

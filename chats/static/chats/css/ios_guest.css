@@ -1,6 +1,6 @@
 /* ==========================================
    Luxury Hospitality Design System
-   Guest Chat Theme (Quiet Luxury Edition - v2.2 Keyboard-safe)
+   Guest Chat Theme (Quiet Luxury Edition - v2.4 Keyboard-safe)
    ========================================== */
 
 :root {
@@ -30,7 +30,18 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+html {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--hotel-bg);
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
     width: 100%;
     height: 100%;
     margin: 0;
@@ -45,6 +56,7 @@ html, body {
     font-kerning: normal;
     font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
     overflow: hidden;
+    overscroll-behavior: none;
     position: fixed;
     top: 0;
     left: 0;
@@ -59,8 +71,10 @@ button, input, textarea, select {
 }
 
 /* Ana Ekran Konteynırı
-   Yükseklik = visualViewport.height, dikey kayma = visualViewport.offsetTop.
-   `top` yerine transform kullanılır: layout tetiklemez, iOS klavye animasyonunda daha akıcıdır. */
+   Yükseklik = visualViewport.height (JS, kare kare animasyonlu).
+   Dikey kayma yedeği: apps.js inline `transform` yazar (normalde offsetTop = 0 kalır,
+   çünkü input'a ilk dokunuşta Safari kaydırması preventScroll ile engellenir).
+   Burada height/transform için transition YOK: JS ile çakışır. */
 #app-container {
     display: flex;
     flex-direction: column;
@@ -73,9 +87,7 @@ button, input, textarea, select {
     overflow: hidden;
     background-color: var(--hotel-bg);
     background-image: radial-gradient(circle at 20% 0%, rgba(182, 138, 88, 0.06), transparent 45%);
-    transform: translate3d(0, var(--keyboard-offset, 0px), 0);
-    will-change: transform, height;
-    transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    will-change: transform;
 }
 
 /* Header (Üst Bilgi Paneli) */
@@ -296,7 +308,9 @@ button, input, textarea, select {
 .translation-badge:active,
 .bubble .lang-tag:active { transform: scale(0.96); }
 
-/* Input Bar (Alt Mesaj Yazma Alanı) - artık bir <form> */
+/* Input Bar (Alt Mesaj Yazma Alanı) - bir <form>
+   padding-bottom geçişi, JS yükseklik animasyonuyla (250ms) aynı süre/eğridedir:
+   klavye açılırken bar'ın 34px -> 12px küçülmesi sıçrama yerine akıcı olur. */
 .ios-input-bar {
     background: #FFFFFF;
     border-top: 1px solid var(--hotel-border);
@@ -309,7 +323,7 @@ button, input, textarea, select {
     width: 100%;
     z-index: 20;
     box-shadow: 0 -4px 14px rgba(15, 40, 42, 0.03);
-    transition: padding-bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: padding-bottom 0.25s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
 /* Klavye açıkken home-indicator boşluğuna gerek yok; klavye ile bar arasında boşluk kalmasın */
