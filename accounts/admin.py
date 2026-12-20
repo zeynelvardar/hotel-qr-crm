@@ -1,5 +1,6 @@
+
 # accounts/admin.py
-# Django Admin paneli ve Personel Yetkilendirme Kontrolleri
+# Django Admin Panel and Staff Authorization Controls
 
 from typing import Any, Optional
 from django.contrib import admin
@@ -11,7 +12,7 @@ from .models import Staff
 
 
 class StaffCreationForm(UserCreationForm):
-    """Admin panelinden yeni personel eklerken şifrenin güvenli hash'lenmesini sağlayan form."""
+    """Form that securely hashes passwords when creating new staff accounts through the admin panel."""
     class Meta(UserCreationForm.Meta):
         model = Staff
         fields = ('username', 'email', 'hotel', 'role')
@@ -25,14 +26,14 @@ class StaffCreationForm(UserCreationForm):
 
 
 class StaffChangeForm(UserChangeForm):
-    """Mevcut personelin bilgilerini güncelleyen form."""
+    """Form for updating the information of existing staff members."""
     class Meta(UserChangeForm.Meta):
         model = Staff
         fields = '__all__'
 
 
 # ============================================================
-# ADMİN PANELİ KORUMASI VE KOKPİT YÖNLENDİRMESİ
+# ADMIN PANEL ACCESS CONTROL AND DASHBOARD REDIRECTION
 # ============================================================
 original_admin_index = admin.site.index
 
@@ -41,8 +42,9 @@ def custom_admin_index(
     extra_context: Optional[dict[str, Any]] = None
 ) -> HttpResponse:
     """
-    Süper yönetici haricindeki standart personeller (Resepsiyon, Misafir İlişkileri)
-    admin paneli ana sayfasına erişmeye çalıştığında doğrudan kokpite yönlendirilir.
+    Redirects standard staff members (Front Desk, Guest Relations)
+    directly to the dashboard when they attempt to access the admin panel's homepage.
+    Superusers retain access to the admin dashboard.
     """
     if request.user.is_authenticated:
         is_super = request.user.is_superuser or getattr(request.user, 'role', None) == Staff.Role.SUPERADMIN
@@ -64,13 +66,13 @@ class StaffAdmin(UserAdmin):
     
     fieldsets = (
         (None, {'fields': ('username', 'password')}),
-        ('Kişisel Bilgiler', {'fields': ('first_name', 'last_name', 'email')}),
-        ('Otel Bilgileri', {'fields': ('hotel', 'role')}),
-        ('Yetkiler', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
-        ('Önemli Tarihler', {'fields': ('last_login', 'date_joined')}),
+        ('Personal Information', {'fields': ('first_name', 'last_name', 'email')}),
+        ('Hotel Information', {'fields': ('hotel', 'role')}),
+        ('Permissions', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
+        ('Important Dates', {'fields': ('last_login', 'date_joined')}),
     )
 
-    # password_1 ve password_2 -> password1 ve password2 olarak düzeltildi
+    # password_1 and password_2 were corrected to password1 and password2
     add_fieldsets = (
         (None, {
             'classes': ('wide',),

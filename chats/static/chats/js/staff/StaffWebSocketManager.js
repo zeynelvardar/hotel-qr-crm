@@ -1,6 +1,6 @@
 /**
  * StaffWebSocketManager.js
- * GR Personeli ile sunucu arasındaki gerçek zamanlı (WSS) iletişimi yönetir.
+ * Manages real-time (WSS) communication between GR staff and the server.
  */
 export class StaffWebSocketManager {
     constructor({ onMessage, onStatusChange }) {

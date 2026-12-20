@@ -26,7 +26,7 @@ env = environ.Env(
     SESSION_COOKIE_SAMESITE=(str, 'Lax'),
 )
 
-# .env dosyasını oku (varsa)
+# Read the .env file (if it exists)
 environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 
 # ==========================================================
@@ -37,7 +37,7 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
-# Dinamik ve varsayılan CSRF kaynakları (Type-Safe)
+# Dynamic and default CSRF trusted origins (Type-Safe)
 DEFAULT_CSRF_TRUSTED_ORIGINS: list[str] = [
     'http://127.0.0.1:8000',
     'http://localhost:8000',
@@ -49,9 +49,9 @@ CSRF_TRUSTED_ORIGINS = list(set(DEFAULT_CSRF_TRUSTED_ORIGINS + env.list('CSRF_TR
 SESSION_COOKIE_SAMESITE = env('SESSION_COOKIE_SAMESITE')
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# Oturum politikaları
+# Session policies
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
-SESSION_COOKIE_AGE = 1800  # 30 dakika
+SESSION_COOKIE_AGE = 1800  # 30 minutes
 SESSION_SAVE_EVERY_REQUEST = True
 
 SESSION_COOKIE_HTTPONLY = True
@@ -111,7 +111,7 @@ DATABASES = {
 # ==========================================================
 
 INSTALLED_APPS = [
-    'daphne',  # En üstte yer almalı
+    'daphne',  # Must be listed first
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -145,7 +145,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.locale.LocaleMiddleware',  # i18n Dil çözümleyici middleware
+    'django.middleware.locale.LocaleMiddleware',  # i18n language resolution middleware
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -154,7 +154,7 @@ MIDDLEWARE = [
     'axes.middleware.AxesMiddleware',
 ]
 
-# Axes Güvenlik Parametreleri
+# Axes security settings
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_RESET_ON_SUCCESS = True

@@ -1,13 +1,13 @@
 """
 chats/services/chat_service.py
-Sohbet oturumu ve mesaj iş kuralları (Business Logic) ve WebSocket bildirim servisi.
+Business logic for chat sessions and messages, and WebSocket notification service.
 """
 
 from datetime import time
 from typing import Any, Optional
 
-from asgiref.sync import async_to_sync # asenkron bir fonksiyonu senkron bir fonksiyon içinde çağırmamızı sağlar.
-from channels.layers import get_channel_layer # http katmanıyla websocket katmanını birbirine bağlayan nesne
+from asgiref.sync import async_to_sync  # Allows an asynchronous function to be called within a synchronous function.
+from channels.layers import get_channel_layer  # An object that connects the HTTP layer to the WebSocket layer.
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -18,11 +18,11 @@ from ..models import ChatSession, Message, Tag
 from ..utils import generate_guest_qr_token
 
 class ChatService:
-    """Sohbet oturumları üzerindeki durum değişikliklerini yöneten servis"""
+    """Service responsible for managing status changes to chat sessions."""
 
     @staticmethod
     def archive_expired_sessions(hotel: Any) -> int:
-        """Çıkış tarihi geçmiş veya çıkış günü saat 12:00'yi aşmış aktif oturumları arşivler."""
+        """Archives active sessions whose checkout date has passed or whose checkout day has passed 12:00."""
         if not hotel:
             return 0
 
@@ -45,9 +45,9 @@ class ChatService:
 
     @staticmethod
     def build_guest_qr_payload(hotel: Any, base_url_builder: Any) -> dict[str, str]:
-        """Otel için genel misafir QR bağlantı token'ı ve tam URL üretir."""
+        """Generates a general guest QR link token and full URL for the hotel."""
         if not hotel:
-            raise ValidationError("Personelin bağlı olduğu bir otel bulunamadı.")
+            raise ValidationError("No hotel is associated with this staff member.")
 
         token = generate_guest_qr_token(hotel_id=hotel.id, room_number="")
         guest_url = base_url_builder(f"/chats/guest/?token={token}")
@@ -60,26 +60,26 @@ class ChatService:
 
     @staticmethod
     def add_tag_to_session(session: ChatSession, tag_id: Any, hotel: Any) -> ChatSession:
-        """Tenant izolasyonunu doğrulayarak oturuma etiket ekler"""
+        """Adds a tag to the session after verifying tenant isolation."""
         if not tag_id:
-            raise ValidationError("tag_id parametresi zorunludur.")
+            raise ValidationError("The tag_id parameter is required.")
 
         try:
             tag = Tag.objects.get(id=tag_id, hotel=hotel)
         except Tag.DoesNotExist as exc:
-            raise ValidationError("Geçersiz veya yetkisiz etiket ID'si") from exc
-        
+            raise ValidationError("Invalid or unauthorized tag ID.") from exc
+
         session.tags.add(tag)
         return session
 
-    
+
     @staticmethod
     def change_session_status(session: ChatSession, target_status: str) -> ChatSession:
-        """Oturum durumunu ACTIVE veya ARCHIVED olarak günceller."""
+        """Updates the session status to ACTIVE or ARCHIVED."""
         valid_statuses = {ChatSession.Status.ACTIVE, ChatSession.Status.ARCHIVED}
 
         if target_status not in valid_statuses:
-            raise ValidationError(f"Geçersiz oturum durumu: {target_status}")
+            raise ValidationError(f"Invalid session status: {target_status}")
 
         session.status = target_status
         session.save(update_fields=["status", "updated_at"])  
@@ -104,7 +104,7 @@ class ChatService:
 
     @staticmethod
     def _broadcast_session_meta_event(session: ChatSession) -> None:
-        """Misafir ve personel WebSocket gruplarına oturum meta güncellemesini gönderir"""
+        """Sends session metadata updates to guest and staff WebSocket groups."""
         channel_layer = get_channel_layer()
         if not channel_layer or not session.hotel_id:
             return
@@ -123,15 +123,15 @@ class ChatService:
 
         async_to_sync(channel_layer.group_send)(guest_group, payload)
         async_to_sync(channel_layer.group_send)(staff_group, payload)
-    
+
 
 class MessageService:
-    """Mesaj okundu bilgisi, düzenleme, silme ve WebSocket yayın servisi."""
+    """Service for message read status, editing, deletion, and WebSocket broadcasting."""
 
 
     @staticmethod
     def mark_guest_messages_as_read(session_id: Any) -> int:
-        """Belirtilen oturumdaki okunmamış misafir mesajlarını okundu işaretler"""
+        """Marks unread guest messages in the specified session as read."""
         return Message.objects.filter(
             session_id=session_id,
             sender_type=Message.SenderType.GUEST,
@@ -141,10 +141,10 @@ class MessageService:
     @classmethod
     @transaction.atomic
     def edit_staff_message(cls, message: Message, cleaned_content: str) -> Message:
-        """10 dakika kuralını kontrol ederek personel mesajını günceller ve yayınlar."""
+        """Updates and broadcasts a staff message after checking the 10-minute rule."""
         if not message.can_be_edited_or_deleted_by_staff():
             raise PermissionDenied(
-                "Mesaj düzenlenemedi (10 dakika sınırı aşılmış olabilir)."
+                "Message could not be edited (the 10-minute time limit may have been exceeded)."
             )
 
         message.content_original = cleaned_content
@@ -160,10 +160,10 @@ class MessageService:
     @classmethod
     @transaction.atomic
     def delete_staff_message(cls, message: Message) -> Message:
-        """10 dakika kuralını kontrol ederek mesajı soft-delete yapar ve yayınlar"""
+        """Soft-deletes and broadcasts a message after checking the 10-minute rule."""
         if not message.can_be_edited_or_deleted_by_staff():
             raise PermissionDenied(
-                "Mesaj silinemedi (10 dakika sınırı aşılmış olabilir)."
+                "Message could not be deleted (the 10-minute time limit may have been exceeded)."
             )
 
         message.is_deleted = True
@@ -176,7 +176,7 @@ class MessageService:
 
     @staticmethod
     def _broadcast_message_event(message_obj: Message, event_type: str) -> None:
-        """Misafir ve personel WebSocket gruplarına gerçek zamanlı mesaj olayı gönderir"""
+        """Sends real-time message events to guest and staff WebSocket groups."""
         channel_layer = get_channel_layer()
         if not channel_layer:
             return

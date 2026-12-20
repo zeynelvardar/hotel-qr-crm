@@ -1,6 +1,6 @@
 """
 chats/selectors.py
-Veritabanı okuma (Query) ve N+1 optimizasyon katmanı.
+Database read operations (query layer) and N+1 query optimization.
 """
 
 from typing import Any
@@ -12,8 +12,8 @@ from .models import ChatSession, Message
 
 def get_hotel_chat_sessions(hotel: Any) -> QuerySet[ChatSession]:
     """
-    Belirli bir otele ait sohbet oturumlarını, okunmamış misafir mesajı sayıları
-    ve son mesajlarıyla birlikte tek sorgu optimizasyonuyla getirir.
+    Retrieves chat sessions belonging to a specific hotel, including unread guest
+    message counts and the latest messages, while minimizing database queries.
     """
     if not hotel:
         return ChatSession.objects.none()
@@ -44,6 +44,10 @@ def get_hotel_chat_sessions(hotel: Any) -> QuerySet[ChatSession]:
         .order_by("-updated_at", "-id")
     )
 
+
 def get_session_messages(session_id: Any) -> QuerySet[Message]:
-    """Belirtilen oturuma ait tüm mesajları kronolojik sırayla getirir."""
+    """
+    Retrieves all messages belonging to the specified chat session
+    in chronological order.
+    """
     return Message.objects.filter(session_id=session_id).order_by("created_at")

@@ -1,6 +1,6 @@
 /**
  * @file WebSocketManager.js
- * @description Misafir tarafı gerçek zamanlı WebSocket bağlantı yaşam döngüsü ve yeniden bağlanma yöneticisi.
+ * @description Manages the guest-side real-time WebSocket connection lifecycle and reconnection process.
  */
 
 import { StorageService } from "./StorageService.js";
@@ -77,15 +77,15 @@ export class WebSocketManager {
 
         const wsUrl = this.getWebSocketUrl();
         this.socket = new WebSocket(wsUrl);
-        
+
         this.socket.onopen = () => {
             this.reconnectAttempts = 0;
             this.onStatusChange('CONNECTED');
-            
+
             this.sendPresenceStatus(true);
             this.sendReadReceipt();
         };
-    
+
         this.socket.onmessage = (event) => {
             try {
                 const data = JSON.parse(event.data);
@@ -97,14 +97,14 @@ export class WebSocketManager {
                 console.error('[WS] Payload parse error:', err);
             } 
         };
-        
+
         this.socket.onerror = () => {
             console.warn('[WS] Transport error encountered.');
         };
-        
+
         this.socket.onclose = (event) => {
             this.onStatusChange('DISCONNECTED');
-            
+
             if (event.code === 4003) {
                 StorageService.resetGuestUUID();
                 window.location.reload();
@@ -123,14 +123,14 @@ export class WebSocketManager {
             1000 * Math.pow(2, this.reconnectAttempts - 1),
             this.maxReconnectDelay
         );
-        
+
         setTimeout(() => {
             if (!this.isExplicitlyClosed) { 
                 this.connect();
             }
         }, delay);
     }
-    
+
     send(payload) {
         if (this.socket && this.socket.readyState === WebSocket.OPEN) {
             this.socket.send(JSON.stringify(payload));

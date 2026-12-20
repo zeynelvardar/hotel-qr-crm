@@ -1,3 +1,4 @@
+
 # accounts/forms.py
 
 from django import forms
@@ -6,17 +7,17 @@ from .models import Staff
 
 class StaffInlineForm(forms.ModelForm):
     """
-    Otel detay sayfasında personelin şifresini tek seferde 
-    güvenli ve hash'lenmiş şekilde girmeyi sağlayan form.
+    Form that allows staff passwords to be entered securely and hashed
+    in a single step on the hotel details page.
     """
     raw_password = forms.CharField(
-        label="Parola",
+        label="Password",
         required=False,
         widget=forms.PasswordInput(attrs={
-            'placeholder': 'Parola girin...',
+            'placeholder': 'Enter password...',
             'autocomplete': 'new-password'
         }),
-        help_text="Yeni personel için zorunludur. Değiştirmek istemiyorsanız boş bırakın."
+        help_text="Required for new staff accounts. Leave blank if you do not wish to change the existing password."
     )
 
     class Meta:
@@ -27,9 +28,9 @@ class StaffInlineForm(forms.ModelForm):
         cleaned_data = super().clean()
         raw_password = cleaned_data.get("raw_password")
 
-        # Yeni oluşturulan kullanıcıda parola boş bırakılamaz
+        # Password cannot be left blank when creating a new user.
         if not self.instance.pk and not raw_password:
-            self.add_error('raw_password', 'Yeni personel oluştururken parola zorunludur.')
+            self.add_error('raw_password', 'A password is required when creating a new staff account.')
 
         return cleaned_data
 

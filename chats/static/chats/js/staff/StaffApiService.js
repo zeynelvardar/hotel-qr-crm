@@ -1,6 +1,6 @@
 /**
  * StaffApiService.js
- * GR Personel Paneli için REST API iletişim istemcisi.
+ * REST API communication client for the GR Staff Panel.
  */
 export class StaffApiService {
     static DEFAULT_TIMEOUT_MS = 10000;
@@ -95,7 +95,7 @@ export class StaffApiService {
     }
 
     // ==========================================
-    // SOHBET & MESAJ SERVİSLERİ
+    // CHAT & MESSAGE SERVICES
     // ==========================================
     static async fetchActiveSessions() {
         const res = await this._request('/api/v1/chats/sessions/');
@@ -162,7 +162,7 @@ export class StaffApiService {
     }
 
     // ==========================================
-    // HAZIR CEVAP (CANNED RESPONSES) SERVİSLERİ
+    // CANNED RESPONSE SERVICES
     // ==========================================
     static async fetchCannedResponses() {
         const res = await this._request('/api/v1/hotels/canned-responses/');
@@ -182,7 +182,7 @@ export class StaffApiService {
     }
 
     // ==========================================
-    // PERSONEL YÖNETİMİ & ŞİFRE SIFIRLAMA
+    // STAFF MANAGEMENT & PASSWORD RESET
     // ==========================================
     static async fetchStaffMembers() {
         const res = await this._request('/api/v1/accounts/management/');

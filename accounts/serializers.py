@@ -1,3 +1,4 @@
+
 # accounts/serializers.py
 
 from rest_framework import serializers
@@ -5,7 +6,7 @@ from .models import Staff
 
 
 class StaffUserSerializer(serializers.ModelSerializer):
-    """Personel listeleme ve güncelleme serializer'ı."""
+    """Serializer for listing and updating staff member information."""
     class Meta:
         model = Staff
         fields = [
@@ -22,7 +23,7 @@ class StaffUserSerializer(serializers.ModelSerializer):
 
 
 class StaffCreateSerializer(serializers.ModelSerializer):
-    """Yeni personel oluşturma serializer'ı (Aktif otele güvenli bağlama)."""
+    """Serializer for creating new staff accounts with secure assignment to the currently active hotel."""
     password = serializers.CharField(write_only=True, min_length=6)
 
     class Meta:
@@ -40,5 +41,5 @@ class StaffCreateSerializer(serializers.ModelSerializer):
 
 
 class StaffPasswordResetSerializer(serializers.Serializer):
-    """Personel şifresi sıfırlama serializer'ı."""
+    """Serializer for resetting a staff member's password."""
     new_password = serializers.CharField(min_length=6, write_only=True)

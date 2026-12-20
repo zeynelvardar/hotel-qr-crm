@@ -1,52 +1,52 @@
-#Otel Modeli
+# Hotel Model
 
 import uuid
-from django.db import models # models = veritabanı tablolarını python sınıfları olarak tanımlamayı sağlayan modül. 
+from django.db import models  # The models module allows database tables to be defined as Python classes.
 
 # ============================================================
-# OTEL YÖNETİM ALTYAPISI
+# HOTEL MANAGEMENT INFRASTRUCTURE
 # ============================================================
 class Hotel(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False) #her kayıt için benzersiz kimlik atar
-    name = models.CharField(max_length=255, verbose_name="Otel Adı") #kullanıcının otel adı girmesini sağlar
-    is_active = models.BooleanField(default=True, verbose_name="Aktif mi?") #kullanıcı aktif mi değil mi?
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)  # Assigns a unique identifier to each record.
+    name = models.CharField(max_length=255, verbose_name="Hotel Name")  # Allows the user to enter the hotel name.
+    is_active = models.BooleanField(default=True, verbose_name="Is Active?")  # Indicates whether the hotel is active.
     welcome_message = models.TextField(
         default="Merhaba! Size nasıl yardımcı olabiliriz?",
-        verbose_name="Karşılama mesajı"
+        verbose_name="Welcome Message"
     )
-    created_at = models.DateTimeField(auto_now_add=True) #tarih saat oluşturur, kayıt ilk oluşturulduğu anda mevcut saati otomatik yazar.
-    updated_at = models.DateTimeField(auto_now=True) #tarih saat oluşturur
+    created_at = models.DateTimeField(auto_now_add=True)  # Automatically records the current date and time when the record is first created.
+    updated_at = models.DateTimeField(auto_now=True)  # Automatically updates the date and time whenever the record is modified.
 
-    class Meta: #django davranış ayarları sınıfı
+    class Meta:  # Defines Django model options.
         db_table = "hotels"
-        verbose_name = "Otel"
-        verbose_name_plural = "Oteller"
+        verbose_name = "Hotel"
+        verbose_name_plural = "Hotels"
 
-    def __str__(self): #nesnenin görülen adını belirler.
+    def __str__(self):  # Defines the human-readable representation of the object.
         return self.name
-    
+
 
 # ============================================================
-# HAZIR CEVAP (CANNED RESPONSE) YÖNETİMİ
+# CANNED RESPONSE MANAGEMENT
 # ============================================================
-class CannedResponse(models.Model): #hazır cevapları temsil eden veritabanı modeli.
-    hotel = models.ForeignKey(  # Hotel modeliyle bire-çok (Many-to-One) ilişki kurar.
-        Hotel, #Hangi otel kaydına ait olduğunu belirtir
-        on_delete=models.CASCADE, #otel sinilirse ona bağlı hazır cevaplar da gider.
+class CannedResponse(models.Model):  # Database model representing predefined responses.
+    hotel = models.ForeignKey(  # Establishes a many-to-one relationship with the Hotel model.
+        Hotel,  # Specifies which hotel this record belongs to.
+        on_delete=models.CASCADE,  # Deletes associated canned responses when the hotel is deleted.
         related_name="canned_responses",
-        db_index=True, #veritabanı indeksi oluştur, sorgular hızlanır
-        verbose_name="İlgili Otel"
+        db_index=True,  # Creates a database index to improve query performance.
+        verbose_name="Related Hotel"
     )
 
-    title = models.CharField(max_length=100, verbose_name="Kısayol Başlığı")
-    content = models.TextField(verbose_name="Hazır Şablon İçeriği")
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturulma Tarihi")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="Güncellenme Tarihi")
+    title = models.CharField(max_length=100, verbose_name="Shortcut Title")
+    content = models.TextField(verbose_name="Canned Response Content")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Creation Date")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Last Updated")
 
     class Meta:
         db_table = "canned_responses"
-        verbose_name = "Hazır Cevap"
-        verbose_name_plural = "Hazır Cevaplar"
+        verbose_name = "Canned Response"
+        verbose_name_plural = "Canned Responses"
 
         constraints = [
             models.UniqueConstraint(
@@ -54,7 +54,7 @@ class CannedResponse(models.Model): #hazır cevapları temsil eden veritabanı m
                 name="unique_hotel_canned_response_title"
             )
         ]
-        
+
 
     def __str__(self):
         return f"{self.title} ({self.hotel.name})"

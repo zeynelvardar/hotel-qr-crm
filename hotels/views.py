@@ -19,13 +19,13 @@ class CsrfExemptSessionAuthentication(SessionAuthentication):
 
 
 class CannedResponseViewSet(viewsets.ModelViewSet):
-    """Hazır Mesaj Şablonları (Canned Responses) CRUD operasyonları."""
+    """CRUD operations for canned message templates."""
     serializer_class = CannedResponseSerializer
     authentication_classes = [CsrfExemptSessionAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self) -> Any:
-        # Pylance tip denetimi için user nesnesini Staff olarak cast ediyoruz
+        # Cast the user object to Staff for Pylance type checking.
         user = cast('Staff', self.request.user)
         hotel = getattr(user, 'hotel', None)
         if user.is_authenticated and hotel:

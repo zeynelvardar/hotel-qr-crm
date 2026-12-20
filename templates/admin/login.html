@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n static %}
 
-{% block title %}Oturum Aç - Otel Yönetim Paneli{% endblock %}
+{% block title %}Sign In - Hotel Management Panel{% endblock %}
 {% block body_class %}login{% endblock %}
 
 {% block extra_head %}
@@ -167,22 +167,22 @@
 {% block content %}
     <div class="login-card">
         <div class="login-brand-header">
-            <h1>Personel Kokpiti</h1>
-            <p>Lütfen yetkili hesabınızla oturum açın</p>
+            <h1>Staff Cockpit</h1>
+            <p>Please sign in with your authorized account</p>
         </div>
 
-        {# 1. AXES LOCKOUT (KİLİTLENME) UYARISI #}
+        {# 1. AXES LOCKOUT WARNING #}
         {% if axes_locked_out or cooloff_time %}
             <div class="errornote">
-                <span class="lockout-badge">Güvenlik Kilidi</span><br>
-                <strong>Çok fazla hatalı giriş denemesi yapıldı.</strong><br>
-                Hesabınız güvenlik amacıyla <strong>15 dakika</strong> kilitlenmiştir. Lütfen daha sonra tekrar deneyin veya sistem yöneticinize başvurun.
+                <span class="lockout-badge">Security Lockout</span><br>
+                <strong>Too many failed login attempts.</strong><br>
+                Your account has been locked for <strong>15 minutes</strong> for security reasons. Please try again later or contact your system administrator.
             </div>
         {% else %}
-            {# 2. STANDART FORM HATALARI #}
+            {# 2. STANDARD FORM ERRORS #}
             {% if form.errors and not form.non_field_errors %}
                 <p class="errornote">
-                    {% trans "Lütfen kullanıcı adı ve parolanın doğru olduğundan emin olun." %}
+                    {% trans "Please make sure your username and password are correct." %}
                 </p>
             {% endif %}
 
@@ -195,24 +195,24 @@
 
         <form action="{{ app_path }}" method="post" id="login-form">
             {% csrf_token %}
-            
+
             <div class="form-row">
                 {{ form.username.errors }}
-                <label for="{{ form.username.id_for_label }}">Kullanıcı Adı:</label>
+                <label for="{{ form.username.id_for_label }}">Username:</label>
                 {{ form.username }}
             </div>
-            
+
             <div class="form-row">
                 {{ form.password.errors }}
-                <label for="{{ form.password.id_for_label }}">Parola:</label>
+                <label for="{{ form.password.id_for_label }}">Password:</label>
                 {{ form.password }}
-                
-                <!-- Otomatik Kokpit Yönlendirmesi (next fallback) -->
+
+                <!-- Automatic Cockpit Redirect (next fallback) -->
                 <input type="hidden" name="next" value="{{ next|default:'/chats/staff/cockpit/' }}">
             </div>
 
             <div class="submit-row">
-                <input type="submit" value="{% trans 'Giriş Yap' %}" {% if axes_locked_out %}disabled{% endif %}>
+                <input type="submit" value="{% trans 'Sign In' %}" {% if axes_locked_out %}disabled{% endif %}>
             </div>
         </form>
     </div>

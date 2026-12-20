@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% load static i18n %}
 
-{% block title %}{% trans "GR Cockpit - Guest Relations" %}{% endblock %}
+{% block title %}
+    {% get_current_language as CURRENT_LANGUAGE %}
+    {% if CURRENT_LANGUAGE == 'tr' %}GR Kokpit - Misafir İlişkileri{% else %}GR Cockpit - Guest Relations{% endif %}
+{% endblock %}
 
 {% block extra_head %}
-    <!-- Cache-Busting Versiyon Parametresi (?v=4.1) -->
+    <!-- Cache-Busting Version Parameter (?v=4.1) -->
     <link rel="stylesheet" href="{% static 'chats/css/staff_cockpit.css' %}?v=4.1">
     <style>
         /* ============================================================ */
-        /* SIDEBAR HEADER & BUTON STANDARTLARI (Apple HIG Standartı)   */
+        /* SIDEBAR HEADER & BUTTON STANDARDS (Apple HIG Guidelines)     */
         /* ============================================================ */
         .sidebar-header-container {
             display: flex;
@@ -107,7 +110,7 @@
         }
 
         /* ============================================================ */
-        /* MODAL VE PANEL STİLLERİ                                      */
+        /* MODAL & PANEL STYLES                                         */
         /* ============================================================ */
         .modal-backdrop {
             position: fixed;
@@ -204,18 +207,18 @@
 
 {% block content %}
     {% get_current_language as CURRENT_LANGUAGE %}
-    <div id="app-container" class="split-view" data-lang="{{ CURRENT_LANGUAGE }}">
-        
-        <!-- SOL KOLON: Sohbetler Listesi ve Sekmeler -->
+    <div id="app-container" class="split-view" data-lang="{% if CURRENT_LANGUAGE == 'tr' %}tr{% else %}en{% endif %}">
+
+        <!-- LEFT COLUMN: Conversation List and Tabs -->
         <aside id="chat-list-panel" class="sidebar">
             <header class="sidebar-header-container">
                 <div class="header-title-box">
                     <span class="header-title-text">{% if CURRENT_LANGUAGE == 'tr' %}MİSAFİR SOHBETLERİ{% else %}GUEST CHATS{% endif %}</span>
                     <span id="active-session-count" class="header-counter-badge">0</span>
                 </div>
-                
+
                 <div class="header-btn-group">
-                    <!-- Dil Değiştirme Butonu (TR / EN Toggle) -->
+                    <!-- Language Toggle Button (TR / EN) -->
                     <form action="{% url 'set_language' %}" method="post" style="display: inline-flex; align-items: center; margin: 0;">
                         {% csrf_token %}
                         <input name="next" type="hidden" value="{{ request.get_full_path }}">
@@ -235,11 +238,11 @@
                             <span>{% if CURRENT_LANGUAGE == 'tr' %}AYARLAR{% else %}SETTINGS{% endif %}</span>
                         </button>
                     {% endif %}
-                    <a href="{% url 'staff_logout' %}" class="ios-pill-btn ios-pill-btn-red" title="{% if CURRENT_LANGUAGE == 'tr' %}Güvenli Çıkış{% else %}Log out safely{% endif %}">{% if CURRENT_LANGUAGE == 'tr' %}ÇIKIŞ{% else %}LOGOUT{% endif %}</a>
+                    <a href="{% url 'staff_logout' %}" class="ios-pill-btn ios-pill-btn-red" title="{% if CURRENT_LANGUAGE == 'tr' %}Güvenli çıkış yap{% else %}Log out safely{% endif %}">{% if CURRENT_LANGUAGE == 'tr' %}ÇIKIŞ{% else %}LOGOUT{% endif %}</a>
                 </div>
             </header>
 
-            <!-- Sekme Seçim Barı (Aktif / Arşiv) -->
+            <!-- Tab Navigation Bar (Active / Archived) -->
             <div class="sidebar-tabs" style="display: flex; border-bottom: 1px solid var(--hotel-border, rgba(0,0,0,0.08));">
                 <button id="tab-active-btn" class="sidebar-tab active" style="flex: 1; padding: 10px; background: none; border: none; font-weight: 600; cursor: pointer; border-bottom: 2px solid var(--hotel-primary, #124E52);">{% if CURRENT_LANGUAGE == 'tr' %}Aktif{% else %}Active{% endif %}</button>
                 <button id="tab-archived-btn" class="sidebar-tab" style="flex: 1; padding: 10px; background: none; border: none; font-weight: 400; cursor: pointer; color: var(--hotel-text-muted, #7A7E80);">{% if CURRENT_LANGUAGE == 'tr' %}Arşiv{% else %}Archived{% endif %}</button>
@@ -250,9 +253,9 @@
             </div>
         </aside>
 
-        <!-- SAĞ KOLON: Sohbet Detay & Mesajlaşma Ekranı -->
+        <!-- RIGHT COLUMN: Conversation Details and Messaging Interface -->
         <main id="chat-detail-panel" class="main-chat hidden-on-mobile">
-            
+
             <div id="no-chat-selected" class="empty-state">
                 <div class="empty-icon">💬</div>
                 <h3>{% if CURRENT_LANGUAGE == 'tr' %}Detayları görmek için bir sohbet seçin{% else %}Select a conversation to view details{% endif %}</h3>
@@ -260,16 +263,16 @@
             </div>
 
             <div id="active-chat-container" class="chat-wrapper hidden">
-                
+
                 <header class="ios-header detail-header">
                     <button id="back-to-list-btn" class="ios-text-btn hidden-on-desktop">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
                         <span>{% if CURRENT_LANGUAGE == 'tr' %}Geri{% else %}Back{% endif %}</span>
                     </button>
-                    
+
                     <div class="hotel-info">
                         <div class="guest-name-row">
-                            <span id="guest-header-name" class="hotel-name">{% if CURRENT_LANGUAGE == 'tr' %}İsimsiz Misafir{% else %}Anonymous Guest{% endif %}</span>
+                            <span id="guest-header-name" class="hotel-name">{% if CURRENT_LANGUAGE == 'tr' %}Anonim Misafir{% else %}Anonymous Guest{% endif %}</span>
                             <div id="guest-header-tags" class="header-tags-container"></div>
                         </div>
                         <div class="guest-meta-row">
@@ -287,12 +290,12 @@
                 <div id="meta-edit-drawer" class="meta-edit-panel hidden">
                     <div class="meta-form-row">
                         <div class="meta-field">
-                            <label for="edit-guest-name">{% if CURRENT_LANGUAGE == 'tr' %}Misafir Adı Soyadı{% else %}Guest Full Name{% endif %}</label>
-                            <input type="text" id="edit-guest-name" name="guest_name" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}örn. Ahmet Yılmaz{% else %}e.g. John Doe{% endif %}" autocomplete="off">
+                            <label for="edit-guest-name">{% if CURRENT_LANGUAGE == 'tr' %}Misafir Ad Soyad{% else %}Guest Full Name{% endif %}</label>
+                            <input type="text" id="edit-guest-name" name="guest_name" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}ör. Ahmet Yılmaz{% else %}e.g. John Doe{% endif %}" autocomplete="off">
                         </div>
                         <div class="meta-field">
                             <label for="edit-room-number">{% if CURRENT_LANGUAGE == 'tr' %}Oda Numarası{% else %}Room Number{% endif %}</label>
-                            <input type="text" id="edit-room-number" name="room_number" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}örn. 104{% else %}e.g. 104{% endif %}" autocomplete="off">
+                            <input type="text" id="edit-room-number" name="room_number" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}ör. 104{% else %}e.g. 104{% endif %}" autocomplete="off">
                         </div>
                     </div>
 
@@ -308,7 +311,7 @@
                     </div>
 
                     <div class="meta-form-row meta-form-row-full">
-                        <label class="meta-field-label">{% if CURRENT_LANGUAGE == 'tr' %}VIP Durumu ve Etiketler{% else %}VIP Status & Tags{% endif %}</label>
+                        <label class="meta-field-label">{% if CURRENT_LANGUAGE == 'tr' %}VIP Durumu & Etiketler{% else %}VIP Status & Tags{% endif %}</label>
                         <div id="tag-selector-container" class="tag-selector-box">
                             <div class="empty-state-text" style="padding: 6px 0;">{% if CURRENT_LANGUAGE == 'tr' %}Etiketler yükleniyor...{% else %}Loading tags...{% endif %}</div>
                         </div>
@@ -319,12 +322,12 @@
 
                 <div id="staff-chat-messages" class="chat-messages"></div>
 
-                <!-- Dinamik Olarak Yüklenen Hazır Cevaplar Barı -->
+                <!-- Dynamically Loaded Canned Responses Bar -->
                 <div id="canned-responses-bar" class="canned-bar"></div>
 
                 <div class="ios-input-bar">
                     <div class="ios-input-wrapper">
-                        <input type="text" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Misafire bir yanıt yazın...{% else %}Type a reply to guest...{% endif %}" id="staff-message-input">
+                        <input type="text" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Misafire yanıt yazın...{% else %}Type a reply to guest...{% endif %}" id="staff-message-input">
                     </div>
                     <button type="button" class="send-btn" id="send-message-btn" aria-label="{% if CURRENT_LANGUAGE == 'tr' %}Gönder{% else %}Send{% endif %}">
                         <svg viewBox="0 0 24 24" style="pointer-events: none;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
@@ -336,7 +339,7 @@
     </div>
 
     <!-- ============================================================ -->
-    <!-- OTEL YÖNETİMİ MODALI (PERSONEL, HAZIR CEVAP, ETİKET, QR LINK) -->
+    <!-- HOTEL MANAGEMENT MODAL (STAFF, CANNED RESPONSES, TAGS, QR LINK) -->
     <!-- ============================================================ -->
     <div id="hotel-management-modal" class="modal-backdrop hidden">
         <div class="ios-modal">
@@ -345,14 +348,14 @@
                 <button id="close-mgmt-modal-btn" class="ios-text-btn text-red" style="font-weight: 700;">{% if CURRENT_LANGUAGE == 'tr' %}Kapat{% else %}Close{% endif %}</button>
             </div>
             <div class="modal-tabs">
-                <button id="modal-tab-staff" class="modal-tab-btn active">{% if CURRENT_LANGUAGE == 'tr' %}Personeller{% else %}Staff{% endif %}</button>
-                <button id="modal-tab-canned" class="modal-tab-btn">{% if CURRENT_LANGUAGE == 'tr' %}Hazır Şablonlar{% else %}Canned Messages{% endif %}</button>
+                <button id="modal-tab-staff" class="modal-tab-btn active">{% if CURRENT_LANGUAGE == 'tr' %}Personel{% else %}Staff{% endif %}</button>
+                <button id="modal-tab-canned" class="modal-tab-btn">{% if CURRENT_LANGUAGE == 'tr' %}Hazır Mesajlar{% else %}Canned Messages{% endif %}</button>
                 <button id="modal-tab-tags" class="modal-tab-btn">{% if CURRENT_LANGUAGE == 'tr' %}VIP & Etiketler{% else %}VIP & Tags{% endif %}</button>
                 <button id="modal-tab-qr" class="modal-tab-btn">{% if CURRENT_LANGUAGE == 'tr' %}Otel QR & Link{% else %}Hotel QR & Link{% endif %}</button>
             </div>
-            
+
             <div class="modal-body">
-                <!-- Sekme 1: Personeller -->
+                <!-- Tab 1: Staff -->
                 <div id="mgmt-view-staff">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 12px; font-weight: 600;">{% if CURRENT_LANGUAGE == 'tr' %}Personel Listesi{% else %}Staff Directory{% endif %}</span>
@@ -383,24 +386,24 @@
                     </table>
                 </div>
 
-                <!-- Sekme 2: Hazır Mesajlar -->
+                <!-- Tab 2: Canned Responses -->
                 <div id="mgmt-view-canned" class="hidden">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 12px; font-weight: 600;">{% if CURRENT_LANGUAGE == 'tr' %}Hazır Şablonlar{% else %}Canned Templates{% endif %}</span>
                     </div>
                     <form id="add-canned-form" style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
-                        <input type="text" id="new-canned-title" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Kısayol Başlığı (örn. Havlu Talebi){% else %}Shortcut Title (e.g. Towel Delivery){% endif %}" required style="padding: 6px; font-size: 11px;">
-                        <textarea id="new-canned-content" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Mesaj İçeriği (örn. Temiz havlularınız kat görevlilerimiz tarafından odanıza iletilmektedir.){% else %}Message Content (e.g. Fresh towels are being dispatched to your room.){% endif %}" required style="padding: 6px; font-size: 11px; height: 50px;"></textarea>
+                        <input type="text" id="new-canned-title" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Kısayol Başlığı (ör. Havlu Teslimatı){% else %}Shortcut Title (e.g. Towel Delivery){% endif %}" required style="padding: 6px; font-size: 11px;">
+                        <textarea id="new-canned-content" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Mesaj İçeriği (ör. Temiz havlularınız odanıza gönderiliyor.){% else %}Message Content (e.g. Fresh towels are being dispatched to your room.){% endif %}" required style="padding: 6px; font-size: 11px; height: 50px;"></textarea>
                         <button type="submit" class="btn-action-small" style="background: #124E52; color: #fff;">+ {% if CURRENT_LANGUAGE == 'tr' %}Şablon Ekle{% else %}Add Template{% endif %}</button>
                     </form>
                     <div id="canned-list-container" style="margin-top: 12px; display: flex; flex-direction: column; gap: 6px;"></div>
                 </div>
 
-                <!-- Sekme 3: VIP ve Etiketler -->
+                <!-- Tab 3: VIP Status and Tags -->
                 <div id="mgmt-view-tags" class="hidden">
-                    <span id="tag-form-title" style="font-size: 12px; font-weight: 600;">{% if CURRENT_LANGUAGE == 'tr' %}Yeni Etiket / Statü Ekle{% else %}Add New Tag / Status{% endif %}</span>
+                    <span id="tag-form-title" style="font-size: 12px; font-weight: 600;">{% if CURRENT_LANGUAGE == 'tr' %}Yeni Etiket / Durum Ekle{% else %}Add New Tag / Status{% endif %}</span>
                     <form id="add-tag-form" style="margin-top: 10px; display: flex; gap: 8px; align-items: center;">
-                        <input type="text" id="new-tag-name" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Etiket İsmi (örn. BALAYI){% else %}Tag Name (e.g. HONEYMOON){% endif %}" required style="flex: 1; padding: 6px; font-size: 11px;">
+                        <input type="text" id="new-tag-name" placeholder="{% if CURRENT_LANGUAGE == 'tr' %}Etiket Adı (ör. BALAYI){% else %}Tag Name (e.g. HONEYMOON){% endif %}" required style="flex: 1; padding: 6px; font-size: 11px;">
                         <input type="color" id="new-tag-color" value="#124E52" title="{% if CURRENT_LANGUAGE == 'tr' %}Renk Seçici{% else %}Color Picker{% endif %}" style="width: 40px; height: 32px; padding: 0; border: none; cursor: pointer; border-radius: 4px;">
                         <button type="submit" id="tag-submit-btn" class="btn-action-small" style="background: #124E52; color: #fff; height: 32px; padding: 0 12px;">{% if CURRENT_LANGUAGE == 'tr' %}Ekle{% else %}Add{% endif %}</button>
                         <button type="button" id="tag-cancel-edit-btn" class="btn-action-small hidden" style="height: 32px; padding: 0 8px;">{% if CURRENT_LANGUAGE == 'tr' %}İptal{% else %}Cancel{% endif %}</button>
@@ -408,9 +411,9 @@
                     <div id="tags-management-list" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px;"></div>
                 </div>
 
-                <!-- Sekme 4: Otel QR & Misafir Giriş Linki -->
+                <!-- Tab 4: Hotel QR & Guest Access Link -->
                 <div id="mgmt-view-qr" class="hidden" style="text-align: center; padding: 12px 0;">
-                    <span style="font-size: 12px; font-weight: 700; color: #124E52; display: block; margin-bottom: 8px;">{% if CURRENT_LANGUAGE == 'tr' %}Misafir Karşılama QR Kodu (Kalıcı / Süresiz){% else %}Guest Onboarding QR Code (Permanent / Lifetime){% endif %}</span>
+                    <span style="font-size: 12px; font-weight: 700; color: #124E52; display: block; margin-bottom: 8px;">{% if CURRENT_LANGUAGE == 'tr' %}Misafir Giriş QR Kodu (Kalıcı / Süresiz){% else %}Guest Onboarding QR Code (Permanent / Lifetime){% endif %}</span>
                     <div id="hotel-qr-container" style="display: flex; justify-content: center; margin-bottom: 12px;">
                         <img id="hotel-qr-img" src="" alt="{% if CURRENT_LANGUAGE == 'tr' %}Otel QR Kodu{% else %}Hotel QR Code{% endif %}" style="width: 170px; height: 170px; border: 1px solid rgba(0,0,0,0.1); border-radius: 8px; padding: 6px; background: #fff;">
                     </div>
@@ -430,6 +433,6 @@
             window.history.replaceState(null, null, window.location.href);
         }
     </script>
-    <!-- Cache-Busting Versiyon Parametresi (?v=4.1) -->
+    <!-- Cache-Busting Version Parameter (?v=4.1) -->
     <script type="module" src="{% static 'chats/js/staff/StaffUiEngine.js' %}?v=4.1"></script>
 {% endblock %}

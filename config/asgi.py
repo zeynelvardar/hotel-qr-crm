@@ -1,5 +1,5 @@
 """
-ASGI yapılandırma modülü: Sunucuya gelen istekleri protokolüne göre ayırir.
+ASGI configuration module: Routes incoming server requests based on their protocol.
 """
 
 import os

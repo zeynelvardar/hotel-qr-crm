@@ -1,3 +1,4 @@
+
 # accounts/views.py
 
 from typing import Any, cast
@@ -25,8 +26,8 @@ class CsrfExemptSessionAuthentication(SessionAuthentication):
 
 class StaffManagementViewSet(viewsets.ModelViewSet):
     """
-    Otel Müdürü (ADMIN) veya aktif bir otele atanmış SUPERUSER için 
-    yalnızca otele ait personelleri listeleme, ekleme ve şifre sıfırlama ViewSet'i.
+    ViewSet for listing staff members, creating accounts, and resetting passwords.
+    Accessible to Hotel Administrators (ADMIN) and superusers assigned to an active hotel.
     """
     authentication_classes = [CsrfExemptSessionAuthentication]
     permission_classes = [IsAuthenticated]
@@ -37,8 +38,8 @@ class StaffManagementViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return Staff.objects.none()
 
-        # 1. Kullanıcının bağlı olduğu bir otel varsa (Superuser veya Admin fark etmeksizin)
-        # SADECE o otelin personellerini getir ve platform seviyesindeki süper yöneticileri filtrele
+        # 1. If the user is assigned to a hotel (regardless of whether they are a superuser or an admin),
+        # retrieve ONLY staff members belonging to that hotel and exclude platform-level super administrators.
         if user.hotel:
             return (
                 Staff.objects.filter(hotel=user.hotel, is_superuser=False)
@@ -46,7 +47,7 @@ class StaffManagementViewSet(viewsets.ModelViewSet):
                 .order_by('-date_joined')
             )
 
-        # 2. Kullanıcı Superuser olup henüz hiçbir otele bağlanmamışsa tüm personelleri listele
+        # 2. If the user is a superuser who is not assigned to any hotel, list all staff members.
         if user.is_superuser:
             return Staff.objects.filter(is_superuser=False).order_by('-date_joined')
 
@@ -62,11 +63,11 @@ class StaffManagementViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         user = cast(Staff, request.user)
         if not (user.is_superuser or getattr(user, 'role', None) == Staff.Role.ADMIN):
-            return Response({"error": "Personel ekleme yetkiniz yok."}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"error": "You do not have permission to add staff members."}, status=status.HTTP_403_FORBIDDEN)
         
         if not user.hotel:
             return Response(
-                {"error": "Personel eklemek için kullanıcınızın bir otele atanmış olması gerekmektedir."},
+                {"error": "Your account must be assigned to a hotel before you can add staff members."},
                 status=status.HTTP_400_BAD_REQUEST
             )
             
@@ -78,7 +79,7 @@ class StaffManagementViewSet(viewsets.ModelViewSet):
         user = cast(Staff, request.user)
 
         if staff_member.is_superuser and not user.is_superuser:
-            return Response({"error": "Süper yönetici şifresini değiştiremezsiniz."}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"error": "You do not have permission to change a superuser's password."}, status=status.HTTP_403_FORBIDDEN)
 
         serializer = StaffPasswordResetSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -87,10 +88,10 @@ class StaffManagementViewSet(viewsets.ModelViewSet):
         staff_member.set_password(new_password)
         staff_member.save(update_fields=['password'])
 
-        return Response({"detail": f"{staff_member.username} kullanıcısının şifresi başarıyla güncellendi."}, status=status.HTTP_200_OK)
+        return Response({"detail": f"Password for user '{staff_member.username}' has been successfully updated."}, status=status.HTTP_200_OK)
 
 
 def staff_logout_view(request):
-    """Personel güvenli çıkış görünümü."""
+    """Secure logout view for staff members."""
     logout(request)
     return redirect('/admin/login/')

@@ -1,6 +1,6 @@
 /**
  * @file StorageService.js
- * @description Misafir cihaz kimliği ve 30 günlük oturum yaşam döngüsü yöneticisi.
+ * @description Manages guest device identification and the 30-day session lifecycle.
  */
 
 const GUEST_UUID_KEY = 'qr_hotel_guest_uuid';
@@ -14,7 +14,7 @@ export class StorageService {
         const currentUrlToken = urlParams.get('token');
         const storedToken = localStorage.getItem(GUEST_TOKEN_KEY);
 
-        // 1. Misafir farklı bir otelin QR kodunu okuttuysa eski oturumu sıfırla
+        // 1. Reset the previous session if the guest scans a QR code from a different hotel
         if (currentUrlToken && storedToken && currentUrlToken !== storedToken) {
             this.resetGuestSession();
         }
@@ -23,7 +23,7 @@ export class StorageService {
             localStorage.setItem(GUEST_TOKEN_KEY, currentUrlToken);
         }
 
-        // 2. Cihazdaki oturumun süresini (30 gün) kontrol et
+        // 2. Check the session age on the device (30 days)
         const sessionCreatedAt = localStorage.getItem(GUEST_SESSION_TIME_KEY);
         const now = Date.now();
 

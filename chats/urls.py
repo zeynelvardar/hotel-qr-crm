@@ -17,7 +17,7 @@ router.register(r'tags', TagViewSet, basename='tag')
 router.register(r'messages', MessageViewSet, basename='messages')
 
 urlpatterns = [
-    # REST API Rotaları
+    # REST API Endpoints
     path('api/v1/chats/', include(router.urls)),
 
     path(
@@ -25,11 +25,11 @@ urlpatterns = [
         guest_profile_update_view,
         name='guest-session-profile',
     ),
-    
-    # Misafir Arayüzü Rotaları (UUID'li ve UUID'siz her iki erişimi de karşılar)
+
+    # Guest Interface Routes (Supports both UUID-based and base URL access)
     path('chats/guest/', guest_chat_view, name='guest_chat_base'),
     path('chats/guest/<uuid:session_uuid>/', guest_chat_view, name='guest_chat_detail'),
-    
-    # Personel Kokpit Rotası
+
+    # Staff Cockpit Route
     path('chats/staff/cockpit/', staff_cockpit_view, name='staff_cockpit'),
 ]

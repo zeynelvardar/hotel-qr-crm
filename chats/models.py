@@ -24,11 +24,11 @@ class Tag(models.Model):
         related_name="tags",
         db_index=True
     )
-    name = models.CharField(max_length=50, verbose_name="Etiket Adı")
+    name = models.CharField(max_length=50, verbose_name="Tag Name")
     color_code = models.CharField(
         max_length=7,
         default="#3B82F6",
-        verbose_name="Renk Kodu (Hex)"
+        verbose_name="Color Code (Hex)"
     )
 
     class Meta:
@@ -39,8 +39,8 @@ class Tag(models.Model):
                 name="unique_hotel_tag_name"
             )
         ]
-        verbose_name = "Etiket"
-        verbose_name_plural = "Etiketler"
+        verbose_name = "Tag"
+        verbose_name_plural = "Tags"
 
     def __str__(self) -> str:
         return f"{self.name} ({self.hotel.name})"
@@ -48,8 +48,8 @@ class Tag(models.Model):
 
 class ChatSession(models.Model):
     class Status(models.TextChoices):
-        ACTIVE = "ACTIVE", "Aktif"
-        ARCHIVED = "ARCHIVED", "Arşivlendi / Check-Out"
+        ACTIVE = "ACTIVE", "Active"
+        ARCHIVED = "ARCHIVED", "Archived / Checked Out"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     hotel = models.ForeignKey(
@@ -63,26 +63,26 @@ class ChatSession(models.Model):
         null=True,
         blank=True,
         db_index=True,
-        verbose_name="Oda Numarası"
+        verbose_name="Room Number"
     )
     guest_name = models.CharField(
         max_length=150,
         null=True,
         blank=True,
-        verbose_name="Misafir Adı"
+        verbose_name="Guest Name"
     )
     status = models.CharField(
         max_length=15,
         choices=Status.choices,
         default=Status.ACTIVE,
         db_index=True,
-        verbose_name="Durum"
+        verbose_name="Status"
     )
     tags = models.ManyToManyField(Tag, blank=True, related_name="sessions")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
-    check_in_date = models.DateField(null=True, blank=True, verbose_name="Giriş Tarihi")
-    check_out_date = models.DateField(null=True, blank=True, verbose_name="Çıkış Tarihi")
+    check_in_date = models.DateField(null=True, blank=True, verbose_name="Check-in Date")
+    check_out_date = models.DateField(null=True, blank=True, verbose_name="Check-out Date")
 
     if TYPE_CHECKING:
         messages: RelatedManager["Message"]
@@ -90,10 +90,16 @@ class ChatSession(models.Model):
     class Meta:
         db_table = "chat_sessions"
         ordering = ["-created_at"]
-        verbose_name = "Sohbet Oturumu"
-        verbose_name_plural = "Sohbet Oturumları"
+        verbose_name = "Chat Session"
+        verbose_name_plural = "Chat Sessions"
 
     def auto_archive_if_expired(self) -> bool:
+        """
+        Automatically archives the chat session once the guest's checkout time has passed.
+
+        Returns:
+            bool: True if the session was archived; otherwise, False.
+        """
         if not self.check_out_date or self.status == self.Status.ARCHIVED:
             return False
 
@@ -110,24 +116,30 @@ class ChatSession(models.Model):
         return False
 
     def clean(self) -> None:
+        """
+        Validates that all tags assigned to the chat session belong to the same hotel.
+
+        Raises:
+            ValidationError: If a tag belonging to another hotel is assigned.
+        """
         super().clean()
         if self.pk and self.hotel:
             invalid_tags = self.tags.exclude(hotel_id=self.hotel.pk)
             if invalid_tags.exists():
                 raise ValidationError(
-                    "Güvenlik İhlali: Bu sohbet oturumuna başka bir otele ait etiketler eklenemez!"
+                    "Security Violation: Tags belonging to another hotel cannot be assigned to this chat session."
                 )
 
     def __str__(self) -> str:
-        guest = self.guest_name or "İsimsiz"
-        room = f"Oda: {self.room_number}" if self.room_number else "Oda Belirsiz"
+        guest = self.guest_name or "Unnamed Guest"
+        room = f"Room: {self.room_number}" if self.room_number else "Room Unassigned"
         return f"{guest} ({room}, {self.hotel.name})"
 
 
 class Message(models.Model):
     class SenderType(models.TextChoices):
-        GUEST = "GUEST", "Misafir"
-        STAFF = "STAFF", "Personel"
+        GUEST = "GUEST", "Guest"
+        STAFF = "STAFF", "Staff"
 
     session = models.ForeignKey(
         ChatSession,
@@ -138,7 +150,7 @@ class Message(models.Model):
     sender_type = models.CharField(
         max_length=10,
         choices=SenderType.choices,
-        verbose_name="Gönderen Tipi"
+        verbose_name="Sender Type"
     )
     sender_staff = models.ForeignKey(
         Staff,
@@ -147,23 +159,23 @@ class Message(models.Model):
         blank=True,
         related_name="sent_messages"
     )
-    content_original = models.TextField(verbose_name="Orijinal Mesaj")
+    content_original = models.TextField(verbose_name="Original Message")
     content_translated = models.TextField(
         null=True,
         blank=True,
-        verbose_name="Çevrilmiş Mesaj"
+        verbose_name="Translated Message"
     )
     detected_language = models.CharField(
         max_length=10,
         null=True,
         blank=True,
-        verbose_name="Algılanan Dil"
+        verbose_name="Detected Language"
     )
-    is_delivered = models.BooleanField(default=False, verbose_name="İletildi mi?")
-    is_read = models.BooleanField(default=False, verbose_name="Görüldü / Okundu mu?")
-    is_deleted = models.BooleanField(default=False, verbose_name="Silindi mi?")
-    is_edited = models.BooleanField(default=False, verbose_name="Düzenlendi mi?")
-    edited_at = models.DateTimeField(null=True, blank=True, verbose_name="Düzenleme Tarihi")
+    is_delivered = models.BooleanField(default=False, verbose_name="Delivered")
+    is_read = models.BooleanField(default=False, verbose_name="Read")
+    is_deleted = models.BooleanField(default=False, verbose_name="Deleted")
+    is_edited = models.BooleanField(default=False, verbose_name="Edited")
+    edited_at = models.DateTimeField(null=True, blank=True, verbose_name="Last Edited At")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
@@ -172,11 +184,19 @@ class Message(models.Model):
         indexes = [
             models.Index(fields=["session", "created_at"]),
         ]
-        verbose_name = "Mesaj"
-        verbose_name_plural = "Mesajlar"
+        verbose_name = "Message"
+        verbose_name_plural = "Messages"
 
     def can_be_edited_or_deleted_by_staff(self) -> bool:
-        """Personel mesajları 10 dakika (600 sn) içerisinde düzenleyebilir/silebilir."""
+        """
+        Determines whether a staff member can edit or delete a message.
+
+        Staff members can edit or delete their messages within 10 minutes (600 seconds)
+        of creation.
+
+        Returns:
+            bool: True if the message can be edited or deleted; otherwise, False.
+        """
         if self.sender_type != self.SenderType.STAFF or self.is_deleted:
             return False
 

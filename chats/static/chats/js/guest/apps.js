@@ -1,7 +1,7 @@
 /**
  * @file apps.js (GuestChatApp.js)
- * @description Misafir (Guest) paneli için REST API, WebSocket ve
- *              istemci düzeyinde Sistem Bildirimleri yöneticisi.
+ * @description REST API, WebSocket, and client-side system notification manager
+ *              for the Guest panel.
  */
 
 import { StorageService } from './StorageService.js';
@@ -22,12 +22,12 @@ class GuestChatApp {
         this.statusDot = document.getElementById('status-dot');
         this.statusText = document.getElementById('status-text');
 
-        // Bildirim Sesi Motoru
+        // Notification Sound Engine
         this.notificationAudio = new Audio('/static/chats/audio/notification.mp3');
         this.notificationAudio.preload = 'auto';
         this.isAudioUnlocked = false;
 
-        // Bildirim İzni Durumu
+        // Notification Permission Status
         this.hasNotificationPermission = false;
 
         this.init();
@@ -87,7 +87,7 @@ class GuestChatApp {
                 const permission = await Notification.requestPermission();
                 this.hasNotificationPermission = (permission === 'granted');
             } catch (e) {
-                console.warn('[Notification] İzin istenirken hata oluştu:', e);
+                console.warn('[Notification] Error while requesting permission:', e);
             }
         }
     }
@@ -108,7 +108,7 @@ class GuestChatApp {
                     notification.close();
                 };
             } catch (err) {
-                console.warn('[Notification] Sistem bildirimi tetiklenemedi:', err);
+                console.warn('[Notification] Failed to trigger system notification:', err);
             }
         }
     }
@@ -158,7 +158,7 @@ class GuestChatApp {
             }, 50);
         });
 
-        // Çeviri Paneli Aç/Kapa Delegasyonu
+        // Translation Panel Toggle Delegation
         document.addEventListener('click', (e) => {
             const translateToggle = e.target.closest('.guest-translate-toggle-btn');
             if (translateToggle) {
@@ -220,12 +220,12 @@ class GuestChatApp {
             ">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
                     <div>
-                        <div id="gp-title" style="font-weight: 700; font-size: 17px; color: #0f172a; letter-spacing: -0.01em;">Misafir Bilgileri</div>
+                        <div id="gp-title" style="font-weight: 700; font-size: 17px; color: #0f172a; letter-spacing: -0.01em;">Guest Information</div>
                         <div style="font-size: 12.5px; color: #64748b; margin-top: 3px; line-height: 1.45;">
-                            İsteğe bağlıdır. Oda numaranız henüz belli değilse boş bırakabilirsiniz.
+                            This information is optional. You can leave the room number blank if it has not been assigned yet.
                         </div>
                     </div>
-                    <button id="gp-close" type="button" aria-label="Kapat" style="
+                    <button id="gp-close" type="button" aria-label="Close" style="
                         width: 30px; height: 30px; flex-shrink: 0;
                         border: none; border-radius: 999px;
                         background: rgba(15, 23, 42, 0.06); color: #475569;
@@ -234,9 +234,9 @@ class GuestChatApp {
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;">
-                    <input id="gp-name" type="text" placeholder="Ad Soyad (opsiyonel)" value="${this.escapeHTML(prefill.guest_name || '')}"
+                    <input id="gp-name" type="text" placeholder="Full Name (optional)" value="${this.escapeHTML(prefill.guest_name || '')}"
                         style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; color: #0f172a; background: #fff; outline: none;">
-                    <input id="gp-room" type="text" placeholder="Oda No (örn. 402, Villa 3)" value="${this.escapeHTML(prefill.room_number || '')}"
+                    <input id="gp-room" type="text" placeholder="Room No. (e.g. 402, Villa 3)" value="${this.escapeHTML(prefill.room_number || '')}"
                         style="width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; color: #0f172a; background: #fff; outline: none;">
                 </div>
 
@@ -247,7 +247,7 @@ class GuestChatApp {
                     font-size: 13px; color: #334155; margin-bottom: 16px; cursor: pointer;
                 ">
                     <input id="gp-room-pending" type="checkbox" style="accent-color: #124E52; width: 15px; height: 15px;">
-                    <span>Henüz bilmiyorum / Daha sonra ekle</span>
+                    <span>I don't know yet / Add it later</span>
                 </label>
 
                 <div style="display: flex; gap: 10px;">
@@ -255,13 +255,13 @@ class GuestChatApp {
                         flex: 1; padding: 11px 14px;
                         border: 1px solid #cbd5e1; background: #fff; color: #334155;
                         border-radius: 12px; font-weight: 600; font-size: 14px; cursor: pointer;
-                    ">Atla</button>
+                    ">Skip</button>
                     <button id="gp-save" type="button" style="
                         flex: 1.6; padding: 11px 14px;
                         border: none; background: #124E52; color: #fff;
                         border-radius: 12px; font-weight: 600; font-size: 14px; cursor: pointer;
                         box-shadow: 0 8px 20px rgba(18, 78, 82, 0.25);
-                    ">Kaydet</button>
+                    ">Save</button>
                 </div>
             </div>
         `;
@@ -281,7 +281,7 @@ class GuestChatApp {
         const closeBtn = sheet.querySelector('#gp-close');
         const saveBtn = sheet.querySelector('#gp-save');
 
-        // Focus halkası için hafif vurgu
+        // Subtle highlight for the focus ring
         [nameInput, roomInput].forEach((input) => {
             input.addEventListener('focus', () => {
                 input.style.borderColor = '#124E52';
@@ -322,7 +322,7 @@ class GuestChatApp {
             saveBtn.disabled = true;
             skipBtn.disabled = true;
             closeBtn.disabled = true;
-            saveBtn.textContent = 'Kaydediliyor...';
+            saveBtn.textContent = 'Saving...';
 
             try {
                 const res = await ApiService.updateGuestProfile(
@@ -338,7 +338,7 @@ class GuestChatApp {
                 if (res.ok) {
                     closeSheet();
                 } else {
-                    alert(res.data?.detail || res.error || 'Bilgiler kaydedilemedi.');
+                    alert(res.data?.detail || res.error || 'Unable to save information.');
                 }
             } finally {
                 this.isSavingProfile = false;
@@ -346,7 +346,7 @@ class GuestChatApp {
                     saveBtn.disabled = false;
                     skipBtn.disabled = false;
                     closeBtn.disabled = false;
-                    saveBtn.textContent = 'Kaydet';
+                    saveBtn.textContent = 'Save';
                 }
             }
         });
@@ -362,7 +362,7 @@ class GuestChatApp {
         if (this.notificationAudio) {
             this.notificationAudio.currentTime = 0;
             this.notificationAudio.play().catch(err => {
-                console.warn('[Audio] Ses çalınamadı:', err.message);
+                console.warn('[Audio] Unable to play sound:', err.message);
             });
         }
     }
@@ -381,7 +381,7 @@ class GuestChatApp {
             onMessage: (payload) => this.handleIncomingWSMessage(payload),
             onStatusChange: (status) => this.updateConnectionStatusUI(status)
         });
-        
+
         this.wsManager.connect();
     }
 
@@ -410,7 +410,7 @@ class GuestChatApp {
                     is_edited: Boolean(payload.is_edited),
                     created_at: payload.created_at || new Date().toISOString()
                 });
-                
+
                 this.scrollToBottom();
                 this.playNotificationSound();
 
@@ -438,7 +438,7 @@ class GuestChatApp {
             }
         }
         else if (payload.type === 'session_meta_updated') {
-            // İleride header'da ad/oda rozeti gösterirsen buradan güncelleyebilirsin.
+            // Update the name/room badge here if you add one to the header in the future.
             this.currentGuestMeta = {
                 guest_name: payload.guest_name ?? null,
                 room_number: payload.room_number ?? null,
@@ -449,7 +449,7 @@ class GuestChatApp {
 
     handleSendMessage() {
         if (this.isSending) return;
-        
+
         const content = this.messageInput.value.trim();
         if (!content) return;
 
@@ -467,11 +467,11 @@ class GuestChatApp {
                 content_original: content,
                 created_at: new Date().toISOString()
             });
-        
+
             this.messageInput.value = '';
             this.scrollToBottom();
         }
-        
+
         setTimeout(() => {
             this.isSending = false;
             this.sendBtn.disabled = false;
@@ -495,8 +495,8 @@ class GuestChatApp {
         } else {
             const rawContent = msg.content_original || msg.content || '';
             const translated = msg.content_translated || null;
-            
-            // SENIOR KORUMA: Çeviri orijinal metinle harfiyen aynıysa asla çeviri kutusu basma
+
+            // SAFETY CHECK: Never render a translation box if the translated text is identical to the original
             const hasValidTranslation = Boolean(
                 translated && 
                 translated.trim().length > 0 && 
@@ -592,7 +592,7 @@ class GuestChatApp {
 
     formatMessageText(text) {
         if (!text) return '';
-        
+
         let formatted = this.escapeHTML(text);
 
         const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/g;

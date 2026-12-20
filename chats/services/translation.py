@@ -1,6 +1,6 @@
 """
 chats/services/translation.py
-LibreTranslate entegrasyonu, NLP Regex önişleme, Script Guard ve Glossary Cache servisi.
+LibreTranslate integration, NLP Regex preprocessing, Script Guard, and Glossary Cache service.
 """
 import json
 import logging
@@ -25,7 +25,7 @@ CYRILLIC_PATTERN = re.compile(r'[\u0400-\u04FF]')
 class TranslationService:
     @staticmethod
     def _normalize_text(text: str) -> str:
-        """Exact match aramaları için noktalama ve fazla boşlukları temizler."""
+        """Removes punctuation and excessive whitespace for exact-match lookups."""
         cleaned = text.lower().strip()
         cleaned = re.sub(r'[\r\n\t]+', ' ', cleaned)
         return " ".join(cleaned.split())
@@ -33,25 +33,25 @@ class TranslationService:
     @classmethod
     def is_already_in_target_language(cls, text: str, target_lang: str) -> bool:
         """
-        O(1) Sezgisel Kontrol: Metin zaten hedef dilde yazılmışsa 
-        LibreTranslate HTTP isteğini atlayarak sistemi rahatlatır.
+        O(1) heuristic check: If the text is already in the target language,
+        skips the LibreTranslate HTTP request to reduce system load.
         """
         if not text:
             return False
-        
+
         target = target_lang.lower().strip()
-        
-        # 1. Rusça hedefi kontrolü: Kiril harfleri içeriyorsa zaten Rusçadır.
+
+        # 1. Russian target check: If the text contains Cyrillic characters, it is considered Russian.
         if target == "ru" and bool(CYRILLIC_PATTERN.search(text)):
             return True
 
-        # 2. İngilizce hedefi kontrolü: Türkçe veya Kiril karakter içermeyen Latin metinler.
+        # 2. English target check: Latin text without Turkish or Cyrillic characters.
         if target == "en":
             if not bool(TURKISH_CHAR_PATTERN.search(text)) and not bool(CYRILLIC_PATTERN.search(text)):
-                # Kiril veya Türkçe spesifik karakter yoksa ve temel ASCII Latin ise İngilizce kabul edilir
+                # If there are no Cyrillic or Turkish-specific characters and the text uses basic ASCII Latin characters, it is considered English.
                 return True
 
-        # 3. Türkçe hedefi kontrolü
+        # 3. Turkish target check
         if target == "tr":
             if bool(TURKISH_CHAR_PATTERN.search(text)):
                 return True
@@ -60,7 +60,7 @@ class TranslationService:
 
     @staticmethod
     def apply_nlp_fixes(text: str) -> str:
-        """Kiril alfabeli metinlerde sektörel terim düzeltmelerini uygular."""
+        """Applies industry-specific term corrections to Cyrillic text."""
         if bool(CYRILLIC_PATTERN.search(text)):
             text = re.sub(r'(?iu)(?<!\w)убрать\s+номер(?!\w)', 'убрать комнату', text)
             text = re.sub(r'(?iu)(?<!\w)уберите\s+номер(?!\w)', 'уберите комнату', text)
@@ -68,7 +68,7 @@ class TranslationService:
             text = re.sub(r'(?iu)(?<!\w)гостевые\s+отношения(?!\w)', 'отдел по связям с гостями', text)
             text = re.sub(r'(?iu)(?<!\w)переселить(?!\w)', 'переселить в другую комнату', text)
             text = re.sub(r'(?iu)(?<!\w)забронировать(?!\w)', 'сделать бронирование', text)
-            
+
             text = re.sub(r'(?iu)(?<!\w)номере(?!\w)', 'комнате', text)
             text = re.sub(r'(?iu)(?<!\w)номера(?!\w)', 'комнаты', text)
             text = re.sub(r'(?iu)(?<!\w)номер(?!\w)', 'комната', text)
@@ -98,15 +98,15 @@ class TranslationService:
         target_lang = target_lang.lower().strip()
         source_lang = source_lang.lower().strip()
 
-        # Kaynak ve hedef dil açıkça eşitse çeviri yapma
+        # Skip translation when the source and target languages are explicitly the same.
         if source_lang != "auto" and source_lang == target_lang:
             return None, source_lang
 
-        # KATMAN 0: O(1) Dil Özdeşlik Koruması (EN->EN ve RU->RU engeli)
+        # LAYER 0: O(1) language identity guard (prevents EN->EN and RU->RU translations).
         if source_lang == "auto" and cls.is_already_in_target_language(cleaned_text, target_lang):
             return None, target_lang
 
-        # KATMAN 1: Exact Match Kontrolü
+        # LAYER 1: Exact-match lookup
         if target_lang == "tr":
             if normalized_text in EXACT_MATCHES_TO_TR:
                 return EXACT_MATCHES_TO_TR[normalized_text], "auto"
@@ -115,10 +115,10 @@ class TranslationService:
             if normalized_text in target_dict:
                 return target_dict[normalized_text], "tr"
 
-        # KATMAN 2: NLP Pre-Processing
+        # LAYER 2: NLP preprocessing
         optimized_text = cls.apply_nlp_fixes(cleaned_text)
 
-        # KATMAN 3: HTTP API Çağrısı
+        # LAYER 3: HTTP API request
         payload = json.dumps({
             "q": optimized_text,
             "source": source_lang,
@@ -143,11 +143,11 @@ class TranslationService:
                     translated_text = response_data.get("translatedText", "").strip()
                     detected_lang = cls._extract_detected_language(response_data)
 
-                    # Kaynak dil hedef dille aynı tespit edilmişse çeviri üretme
+                    # Do not produce a translation if the detected source language matches the target language.
                     if detected_lang and detected_lang == target_lang:
                         return None, detected_lang
 
-                    # Çeviri orijinal metinle birebir aynıysa çeviri üretme
+                    # Do not produce a translation if the translated text is identical to the original text.
                     if translated_text.lower() == cleaned_text.lower():
                         return None, detected_lang
 

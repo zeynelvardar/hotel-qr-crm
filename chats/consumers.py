@@ -54,7 +54,7 @@ class GuestChatConsumer(AsyncWebsocketConsumer):
                 hotel_id = untrusted_data.get("hotel_id")
                 room_number = untrusted_data.get("room")
             except BadSignature:
-                logger.warning(f"🚨 [GUEST WS] Geçersiz imza veya manipüle edilmiş token: {self.guest_uuid}")
+                logger.warning(f"🚨 [GUEST WS] Invalid signature or tampered token: {self.guest_uuid}")
                 await self.close(code=4003)
                 return
 
@@ -62,7 +62,7 @@ class GuestChatConsumer(AsyncWebsocketConsumer):
         self.session_obj, is_new_session = session_tuple
 
         if not self.session_obj:
-            logger.warning(f"❌ [GUEST WS] Oturum bulunamadı/oluşturulamadı: {self.guest_uuid}")
+            logger.warning(f"❌ [GUEST WS] Session not found or could not be created: {self.guest_uuid}")
             await self.close(code=4000)
             return
 
@@ -160,7 +160,7 @@ class GuestChatConsumer(AsyncWebsocketConsumer):
             return
 
         if self.check_rate_limit():
-            logger.warning(f"⚠️ [GUEST WS] Rate limit aşıldı: {self.guest_uuid}")
+            logger.warning(f"⚠️ [GUEST WS] Rate limit exceeded: {self.guest_uuid}")
             if client_temp_id:
                 await self.send(text_data=json.dumps({
                     "type": "message_failed",
@@ -168,11 +168,11 @@ class GuestChatConsumer(AsyncWebsocketConsumer):
                 }))
             return
 
-        # Misafir mesajını Türkçeye çevir
+        # Translate the guest message into Turkish.
         translate_res = await database_sync_to_async(translate_text)(
             cleaned_text, target_lang="tr", source_lang="auto"
         )
-        
+
         if isinstance(translate_res, tuple) and len(translate_res) == 2:
             translated_text, detected_lang = translate_res
         else:
@@ -243,12 +243,12 @@ class GuestChatConsumer(AsyncWebsocketConsumer):
             target_hotel = None
             if hotel_id:
                 target_hotel = Hotel.objects.filter(id=hotel_id).first()
-            
+
             if not target_hotel:
                 target_hotel = Hotel.objects.first()
 
             if not target_hotel:
-                logger.error("🚨 Sistemde kayıtlı hiçbir Otel (Hotel) bulunmuyor!")
+                logger.error("🚨 No hotels are registered in the system!")
                 return None, False
 
             try:
@@ -300,13 +300,13 @@ class GuestChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def get_hotel_welcome_message(self, session: ChatSession) -> str:
-        default_msg = "Değerli Misafirimiz, Hoş Geldiniz. Size nasıl yardımcı olabilirim?"
+        default_msg = "Dear Guest, Welcome. How may I assist you?"
         hotel = getattr(session, "hotel", None)
         return getattr(hotel, "welcome_message", default_msg) if hotel else default_msg
 
     async def trigger_welcome_message(self, session: ChatSession) -> None:
         welcome_text = await self.get_hotel_welcome_message(session)
-        
+
         translate_res = await database_sync_to_async(translate_text)(
             welcome_text, target_lang="en", source_lang="tr"
         )
@@ -373,7 +373,7 @@ class StaffChatConsumer(AsyncWebsocketConsumer):
         return {
             "staff_id": user.id,
             "hotel_id": hotel_id,
-            "username": getattr(user, "username", "Personel")
+            "username": getattr(user, "username", "Staff")
         }
 
     @database_sync_to_async
@@ -428,7 +428,7 @@ class StaffChatConsumer(AsyncWebsocketConsumer):
         target_guest_lang = await self.get_last_guest_language(session_uuid)
         translated_text = None
 
-        # Personel mesajını hedef misafir diline çevir (Hedef dil Türkçe değilse)
+        # Translate the staff message into the target guest's language (if the target language is not Turkish).
         if target_guest_lang and target_guest_lang != "tr":
             translate_res = await database_sync_to_async(translate_text)(
                 cleaned_content, target_lang=target_guest_lang, source_lang="auto"

@@ -11,6 +11,12 @@ const TRANSLATIONS = {
         no_canned: "No templates available.",
         active_tab: "Active",
         archived_tab: "Archived",
+        archive_badge: "Archive",
+        online_label: "Online",
+        seen_label: "Seen",
+        toggle_translation: "Toggle Translation",
+        edit_tag_tooltip: "Edit name & color",
+        edit_label: "Edit",
         empty_active: "No active conversations.",
         empty_archived: "No archived conversations.",
         anonymous_guest: "Anonymous Guest",
@@ -65,6 +71,12 @@ const TRANSLATIONS = {
         no_canned: "Hazır şablon bulunmuyor.",
         active_tab: "Aktif",
         archived_tab: "Arşiv",
+        archive_badge: "Arşiv",
+        online_label: "Çevrimiçi",
+        seen_label: "Görüldü",
+        toggle_translation: "Çeviriyi Aç/Kapat",
+        edit_tag_tooltip: "Adı ve rengi düzenle",
+        edit_label: "Düzenle",
         empty_active: "Aktif sohbet bulunmuyor.",
         empty_archived: "Arşivlenmiş sohbet bulunmuyor.",
         anonymous_guest: "İsimsiz Misafir",
@@ -177,7 +189,7 @@ export class StaffUiEngine {
     t(key, params = {}) {
         let text = TRANSLATIONS[this.currentLang]?.[key] || TRANSLATIONS.en[key] || key;
         Object.keys(params).forEach(p => {
-            text = text.replace(`{${p}}`, params[p]);
+            text = text.replaceAll(`{${p}}`, String(params[p]));
         });
         return text;
     }
@@ -470,7 +482,6 @@ export class StaffUiEngine {
                     await this.loadHotelTags();
                     this.loadTagsManagementList();
 
-                    // Açık bir sohbet varsa etiket seçici kutusunu yeni etiketle senkronize et
                     const activeSession = this.selectedSessionUUID ? this.sessions.get(this.selectedSessionUUID) : null;
                     if (activeSession) {
                         this.renderTagSelectorBox(activeSession);
@@ -624,7 +635,7 @@ export class StaffUiEngine {
             badge.style.fontSize = '11px';
             badge.style.fontWeight = '700';
             badge.style.cursor = 'pointer';
-            badge.title = 'Edit name & color';
+            badge.title = this.t('edit_tag_tooltip');
             badge.innerHTML = `
                 <span class="tag-title-click" data-id="${this.escapeHTML(tag.id)}">${this.escapeHTML(tag.name)} ✎</span>
                 <span class="delete-tag-btn" data-id="${this.escapeHTML(tag.id)}" style="cursor:pointer; font-size:13px; margin-left:4px; opacity:0.8;">×</span>
@@ -671,7 +682,6 @@ export class StaffUiEngine {
                     await this.loadHotelTags();
                     this.loadTagsManagementList();
 
-                    // Silinen etiketi tüm oturumlardan temizle ve arayüzü anlık güncelle
                     this.sessions.forEach(sess => {
                         if (!sess.tags || sess.tags.length === 0) return;
 
@@ -798,7 +808,9 @@ export class StaffUiEngine {
         const roomNumber = session.room_number ? `${this.t('room_prefix')} ${session.room_number}` : this.t('unassigned_room');
 
         const isArchived = session.status && String(session.status).toUpperCase() === 'ARCHIVED';
-        const badgeHtml = isArchived ? ' <span style="font-size:10px; background:#ff9500; color:#fff; padding:2px 6px; border-radius:4px;">Archive</span>' : '';
+        const badgeHtml = isArchived
+            ? ` <span style="font-size:10px; background:#ff9500; color:#fff; padding:2px 6px; border-radius:4px;">${this.escapeHTML(this.t('archive_badge'))}</span>`
+            : '';
 
         let tagsHtml = '';
         if (session.tags && session.tags.length > 0) {
@@ -833,7 +845,7 @@ export class StaffUiEngine {
         }
 
         const isOnline = this.onlineSessions.has(session.id);
-        const onlineDotHtml = isOnline ? '<span class="online-dot" title="Online"></span> ' : '';
+        const onlineDotHtml = isOnline ? `<span class="online-dot" title="${this.escapeHTML(this.t('online_label'))}"></span> ` : '';
 
         const guestNameSpan = document.createElement('span');
         guestNameSpan.className = 'guest-name';
@@ -916,12 +928,14 @@ export class StaffUiEngine {
 
     updateHeaderAndFormInfo(session) {
         const guestName = session.guest_name || this.t('anonymous_guest');
-        const roomNumber = session.room_number ? `${this.t('room_prefix')} ${session.room_number}` : this.t('unassigned_header');
+        const roomNumber = session.room_number ? `${this.t('room_prefix')} ${session.room_number}` : this.formatUpper(this.t('unassigned_header'));
 
         const isOnline = this.onlineSessions.has(session.id);
-        const onlineBadgeHtml = isOnline ? ' <span class="online-status-badge"><span class="online-dot"></span> Online</span>' : '';
+        const onlineBadgeHtml = isOnline
+            ? ` <span class="online-status-badge"><span class="online-dot"></span> ${this.escapeHTML(this.t('online_label'))}</span>`
+            : '';
 
-        if (this.guestHeaderName) this.guestHeaderName.innerHTML = this.escapeHTML(guestName) + onlineBadgeHtml;
+        if (this.guestHeaderName) this.guestHeaderName.innerHTML = this.escapeHTML(this.formatUpper(guestName)) + onlineBadgeHtml;
         if (this.guestHeaderRoom) this.guestHeaderRoom.textContent = roomNumber;
 
         if (this.guestHeaderTags) {
@@ -1080,10 +1094,11 @@ export class StaffUiEngine {
     renderTickIcon(msg) {
         if (msg.sender_type !== 'STAFF') return '';
 
+        const seenLabel = this.escapeHTML(this.t('seen_label'));
         if (msg.is_read) {
-            return '<span class="tick-mark read" title="Seen">✓✓</span>';
+            return `<span class="tick-mark read" title="${seenLabel}">✓✓</span>`;
         } else if (msg.is_delivered) {
-            return '<span class="tick-mark delivered" title="Delivered">✓✓</span>';
+            return `<span class="tick-mark delivered" title="${seenLabel}">✓✓</span>`;
         }
         return '<span class="tick-mark sent" title="Sent">✓</span>';
     }
@@ -1111,10 +1126,11 @@ export class StaffUiEngine {
             if (msg.content_translated && msg.content_translated.trim().toLowerCase() !== rawContent.trim().toLowerCase()) {
                 const langLabel = (msg.detected_language || msg.lang || 'AUTO').toUpperCase();
                 const boxId = `tr-box-${msgId || Math.random().toString(36).substring(7)}`;
+                const toggleTitle = this.escapeHTML(this.t('toggle_translation'));
 
                 contentHtml += `
                     <div style="margin-top: 6px;">
-                        <button type="button" class="translate-toggle-btn" data-target="${boxId}" title="Toggle Translation" style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; background: rgba(0, 0, 0, 0.06); border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 12px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; color: inherit; line-height: 1.4; transition: all 0.2s ease;">
+                        <button type="button" class="translate-toggle-btn" data-target="${boxId}" title="${toggleTitle}" style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; background: rgba(0, 0, 0, 0.06); border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 12px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; color: inherit; line-height: 1.4; transition: all 0.2s ease;">
                             <span style="font-size: 11px;">🌐</span>
                             <span>${this.escapeHTML(langLabel)}</span>
                         </button>
@@ -1145,13 +1161,15 @@ export class StaffUiEngine {
         const canModify = isStaff && !msg.is_deleted && msgId && this.isWithin10Minutes(msg.created_at);
 
         if (canModify) {
+            const editLabel = this.escapeHTML(this.t('edit_label'));
+            const deleteLabel = this.escapeHTML(this.t('delete_btn'));
             const actionContainer = document.createElement('div');
             actionContainer.className = 'msg-actions';
             actionContainer.innerHTML = `
-                <button class="msg-action-btn edit-btn" title="Edit" data-id="${this.escapeHTML(msgId)}">
+                <button class="msg-action-btn edit-btn" title="${editLabel}" data-id="${this.escapeHTML(msgId)}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                 </button>
-                <button class="msg-action-btn delete-btn" title="Delete" data-id="${this.escapeHTML(msgId)}">
+                <button class="msg-action-btn delete-btn" title="${deleteLabel}" data-id="${this.escapeHTML(msgId)}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                 </button>
             `;
@@ -1346,13 +1364,14 @@ export class StaffUiEngine {
 
         if (payload.type === 'messages_read' && payload.session_uuid === this.selectedSessionUUID) {
             const msgIds = payload.message_ids || [];
+            const seenLabel = this.t('seen_label');
             msgIds.forEach(id => {
                 const msgRow = document.querySelector(`[data-message-id="${id}"]`);
                 if (msgRow) {
                     const tickSpan = msgRow.querySelector('.tick-mark');
                     if (tickSpan) {
                         tickSpan.className = 'tick-mark read';
-                        tickSpan.title = 'Seen';
+                        tickSpan.title = seenLabel;
                         tickSpan.textContent = '✓✓';
                     }
                 }
@@ -1403,10 +1422,11 @@ export class StaffUiEngine {
                             const bubble = tempRow.querySelector('.bubble');
                             if (bubble && !bubble.querySelector('.translated-box')) {
                                 const langLabel = this.escapeHTML((newMsg.detected_language || 'AUTO').toUpperCase());
+                                const toggleTitle = this.escapeHTML(this.t('toggle_translation'));
                                 const boxId = `tr-box-${realMsgId}`;
                                 bubble.innerHTML += `
                                     <div style="margin-top: 6px;">
-                                        <button type="button" class="translate-toggle-btn" data-target="${boxId}" title="Toggle Translation" style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 12px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; color: inherit; line-height: 1.4; transition: all 0.2s ease;">
+                                        <button type="button" class="translate-toggle-btn" data-target="${boxId}" title="${toggleTitle}" style="display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 12px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; color: inherit; line-height: 1.4; transition: all 0.2s ease;">
                                             <span style="font-size: 11px;">🌐</span>
                                             <span>${langLabel}</span>
                                         </button>
@@ -1532,6 +1552,13 @@ export class StaffUiEngine {
 
         return formatted;
     }
+
+    formatUpper(text) {
+        if (!text) return '';
+        const locale = this.currentLang === 'tr' ? 'tr-TR' : 'en-US';
+        return String(text).toLocaleUpperCase(locale);
+    }
+    
 }
 
 document.addEventListener('DOMContentLoaded', () => {

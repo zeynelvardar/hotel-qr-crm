@@ -1,17 +1,17 @@
 /**
  * @file ApiService.js
- * @description Misafir tarafı REST API istemcisi.
+ * @description Guest-side REST API client.
  */
 
 export class ApiService {
     /**
-     * Misafire ait geçmiş mesaj kayıtlarını asenkron çeker.
+     * Asynchronously retrieves the guest's message history.
      * @param {string} guestUUID
      * @returns {Promise<Array>}
      */
     static async fetchMessageHistory(guestUUID) {
         if (!guestUUID) return [];
-        
+
         try {
             const response = await fetch(`/api/v1/chats/sessions/${guestUUID}/messages/`, {
                 headers: {
