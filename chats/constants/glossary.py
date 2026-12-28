@@ -1088,6 +1088,7 @@ _GROUPS_FROM_TR: List[FromTR] = [
     F(("İyi günler dileriz.", "İyi günler.", "İyi günler dilerim.", "Hoşça kalın."),
       "Have a nice day.", "Хорошего дня.", "Wir wünschen Ihnen einen schönen Tag."),
     # --- new staff messages ---
+    F(("Merhaba.",), "Hello.", "Здравствуйте.", "Hallo."),
     F(("Günaydın.", "Günaydın, hoş geldiniz."), "Good morning.", "Доброе утро.", "Guten Morgen."),
     F(("İyi akşamlar.", "İyi akşamlar dileriz."), "Good evening.", "Добрый вечер.", "Guten Abend."),
     F(("Tamam.", "Tabii.", "Tabii ki.", "Elbette."), "Of course.", "Конечно.", "Selbstverständlich."),
@@ -1272,6 +1273,9 @@ def _build_stripped(exact: Dict[str, str]) -> Dict[str, str]:
 
 _STRIPPED_TO_TR = _build_stripped(EXACT_MATCHES_TO_TR)
 _STRIPPED_FROM_TR = {lang: _build_stripped(d) for lang, d in EXACT_MATCHES_FROM_TR.items()}
+# Same filler-free index for masked template keys, so "hello i am from room 101" also covers "i am from room 305".
+_TEMPLATES_STRIPPED_TO_TR = _build_stripped(_TEMPLATES_TO_TR)
+_TEMPLATES_STRIPPED_FROM_TR = {lang: _build_stripped(d) for lang, d in _TEMPLATES_FROM_TR_INDEX.items()}
 
 # =====================================================================
 # LOOKUP
@@ -1296,7 +1300,7 @@ def _fuzzy(query: str, index: Dict[str, str]) -> Optional[str]:
 
 
 def _lookup(text: str, exact: Dict[str, str], templates: Dict[str, str],
-            stripped: Dict[str, str]) -> Optional[str]:
+            stripped: Dict[str, str], templates_stripped: Dict[str, str]) -> Optional[str]:
     if not text or not text.strip():
         return None
 
@@ -1312,6 +1316,8 @@ def _lookup(text: str, exact: Dict[str, str], templates: Dict[str, str],
     if m:
         masked = normalize_text(text, mask_numbers=True)
         t = templates.get(masked)
+        if t is None:
+            t = templates_stripped.get(_strip_fillers(masked))
         if t is not None:
             return t.replace("{n}", m.group(0))
 
@@ -1342,7 +1348,7 @@ def _lookup(text: str, exact: Dict[str, str], templates: Dict[str, str],
 
 def lookup_to_tr(text: str) -> Optional[str]:
     """Guest message (EN/RU/DE) -> Turkish from glossary, or None if not found."""
-    return _lookup(text, EXACT_MATCHES_TO_TR, _TEMPLATES_TO_TR, _STRIPPED_TO_TR)
+    return _lookup(text, EXACT_MATCHES_TO_TR, _TEMPLATES_TO_TR, _STRIPPED_TO_TR, _TEMPLATES_STRIPPED_TO_TR)
 
 
 def lookup_from_tr(text: str, lang: str) -> Optional[str]:
@@ -1350,7 +1356,8 @@ def lookup_from_tr(text: str, lang: str) -> Optional[str]:
     lang = (lang or "").lower()[:2]
     if lang not in EXACT_MATCHES_FROM_TR:
         return None
-    return _lookup(text, EXACT_MATCHES_FROM_TR[lang], _TEMPLATES_FROM_TR_INDEX[lang], _STRIPPED_FROM_TR[lang])
+    return _lookup(text, EXACT_MATCHES_FROM_TR[lang], _TEMPLATES_FROM_TR_INDEX[lang],
+                   _STRIPPED_FROM_TR[lang], _TEMPLATES_STRIPPED_FROM_TR[lang])
 
 
 # =====================================================================
