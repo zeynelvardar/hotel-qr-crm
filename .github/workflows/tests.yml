@@ -32,5 +32,8 @@ jobs:
           python manage.py test accounts.tests chats.tests --settings=config.settings_test --verbosity=2
 
       - name: Check for missing migrations
+        env:
+          SECRET_KEY: ${{ hashFiles('requirements.txt') }}00000000000000000000000000000000
+          DEBUG: "False"
         run: |
           python manage.py makemigrations --check --dry-run --settings=config.settings_test
