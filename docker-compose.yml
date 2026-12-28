@@ -60,7 +60,8 @@ services:
     container_name: qr_hotel_web
     restart: unless-stopped
     # Proje klasörü /app üzerine bind-mount edildiği için CRLF temizliği burada da yapılır
-    entrypoint: ["sh", "-c", "sed -i 's/\\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh && exec /app/entrypoint.sh"]
+    # "$@" ile verilen komutlar (ör. manage.py test) entrypoint.sh'a aktarılır
+    entrypoint: ["sh", "-c", "sed -i 's/\\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh && exec /app/entrypoint.sh \"$@\"", "--"]
     volumes:
       - .:/app
       - static_volume:/app/staticfiles

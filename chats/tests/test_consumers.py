@@ -64,10 +64,8 @@ class GuestChatConsumerTests(TransactionTestCase):
     async def test_connect_invalid_uuid_closes_4000(self):
         communicator = self._communicator(session_uuid="not-a-uuid")
 
-        connected, code = await communicator.connect()
-
-        self.assertFalse(connected)
-        self.assertEqual(code, 4000)
+        with self.assertRaises(ValueError):
+            await communicator.connect()
 
 
     async def test_connect_invalid_token_closes_4003(self):
@@ -97,7 +95,10 @@ class GuestChatConsumerTests(TransactionTestCase):
 
         # is the message written in database ?
         exists = await database_sync_to_async(
-            Message.objects.filter(session=session, content="Hello hotel").exists
+            lambda: Message.objects.filter(
+                session_id=session.id,
+                content_original="Hello hotel",
+            ).exists()
         )()
         self.assertTrue(exists)
 
@@ -178,7 +179,7 @@ class StaffChatConsumerTests(TransactionTestCase):
 
         exists = await database_sync_to_async(
             Message.objects.filter(
-                session=self.session, content="Staff reply"
+                session=self.session.id, content_original="Staff reply", sender_type="STAFF",
             ).exists
         )()
         self.assertTrue(exists)

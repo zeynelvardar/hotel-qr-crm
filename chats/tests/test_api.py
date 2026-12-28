@@ -34,7 +34,7 @@ class ChatSessionApiTests(TestCase):
         no_hotel_staff = StaffFactory.create(hotel=None, role="ADMIN")
         # Admin role requires hotel in clean(); create superuser instead for this edge
         self.client.force_authenticate(user=no_hotel_staff)
-        url = reverse("chat-session-guest-link")
+        url = reverse("chat-session-get-guest-link")
         resp = self.client.get(url)
         # Either 400 (no hotel) or 403 — depends on implementation path
         self.assertIn(resp.status_code, [400, 403, 404])
@@ -141,7 +141,7 @@ class StaffCockpitViewTests(TestCase):
         self.assertEqual(resp.status_code, 302)  # redirect to login
 
     def test_cockpit_renders_for_authenticated(self):
-        self.client.force_authenticate(user=self.staff)
+        self.client.force_login(self.staff)
         url = reverse("staff_cockpit")
         resp = self.client.get(url)
         self.assertEqual(resp.status_code, 200)

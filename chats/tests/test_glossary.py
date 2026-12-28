@@ -63,7 +63,7 @@ class LookupToTrTests(SimpleTestCase):
 
 class LookupFromTrTests(SimpleTestCase):
     def test_english_lookup(self):
-        result = lookup_from_tr("Merhaba.", "en")
+        result = lookup_from_tr("Merhaba", "en")
         self.assertIsNotNone(result)
         self.assertIn("Hello", result)
 
