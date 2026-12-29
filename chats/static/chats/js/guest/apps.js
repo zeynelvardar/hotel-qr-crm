@@ -21,7 +21,13 @@ class GuestChatApp {
 
         this.appContainer = document.getElementById('app-container');
         this.messageContainer = document.getElementById('chat-messages');
+        
         this.messageForm = document.getElementById('message-form');
+        if (!this.messageForm) {
+            console.error('Guest chat init failed: #message-form not found');
+            return;
+        }
+        
         this.messageInput = document.getElementById('message-input');
         this.sendBtn = document.getElementById('send-btn');
         this.statusDot = document.getElementById('status-dot');
@@ -285,12 +291,6 @@ class GuestChatApp {
             this.sendBtn.addEventListener(type, (e) => e.preventDefault());
         });
 
-        this.messageInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                e.preventDefault();
-                this.handleSendMessage();
-            }
-        });
 
         // Translation Panel Toggle Delegation
         document.addEventListener('click', (e) => {
