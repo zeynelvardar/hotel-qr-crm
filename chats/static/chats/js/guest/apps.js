@@ -605,32 +605,38 @@ class GuestChatApp {
         if (this.isSending) return;
 
         const content = this.messageInput.value.trim();
-        if (!content || !this.wsManager) {
+        if (!content) {
             this.keepInputFocus();
             return;
         }
 
+        if (!this.wsManager) {
+            this.keepInputFocus();
+            return;
+        }
+        
         this.isSending = true;
 
-        const success = this.wsManager.send({ message: content });
-        if (success) {
+        try {
+            const success = this.wsManager.send({ message: content });
+            if (!success) {
+                console.warn('[Chat] Send skipped: WebSocket not open.');
+                return;
+            }
+
             this.renderMessageBubble({
                 sender_type: 'GUEST',
                 content_original: content,
                 created_at: new Date().toISOString()
             });
-
             this.messageInput.value = '';
-            this.scrollToBottom({ force: true });
-        }
-
-        // Senkron: kullanıcı jestinin içinde, DOM güncellemesinden hemen sonra
-        this.keepInputFocus();
-
-        // Çift gönderimi engelle (düğmeyi disable etmeden; disable odak/dokunma akışını bozuyordu)
-        setTimeout(() => {
+            this.scrollToBottom?.({ force: true });
+        } finally {
             this.isSending = false;
-        }, 300);
+
+            // Post-DOM keep the focus; flow won't be corrupted, button is not disabled.
+            this.keepInputFocus();
+        }
     }
 
     renderMessageBubble(msg) {
