@@ -79,7 +79,7 @@ export class WebSocketManager {
              this.socket.readyState === WebSocket.OPEN)) {
             return;
         }
-        clearTimeout(this.reconnectTimer)
+        clearTimeout(this.reconnectTimer);
 
         this.isExplicitlyClosed = false;
         this.onStatusChange('CONNECTING');
@@ -89,6 +89,7 @@ export class WebSocketManager {
         this.socket = socket;
 
         socket.onopen = () => {
+            if (this.socket !== socket) return;
             this.reconnectAttempts = 0;
             this.onStatusChange('CONNECTED'); 
 
@@ -96,7 +97,8 @@ export class WebSocketManager {
             this.sendReadReceipt();
         };
 
-        socket.onmessage = (event) => { 
+        socket.onmessage = (event) => {
+            if (this.socket !== socket) return; 
             try {
                 const data = JSON.parse(event.data);
                 this.onMessage(data); 
@@ -109,10 +111,13 @@ export class WebSocketManager {
         };
 
         socket.onerror = () => {
+            if (this.socket !== socket) return;
             console.warn('[WS] Transport error encountered.');
         };
 
-        socket.onclose = (event) => { 
+        socket.onclose = (event) => {
+            if (this.socket !== socket) return;
+            this.socket = null; 
             this.onStatusChange('DISCONNECTED');
 
             if (event.code === 4003) {
