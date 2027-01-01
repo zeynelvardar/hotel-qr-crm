@@ -10,8 +10,9 @@ export class WebSocketManager {
         this.guestUUID = guestUUID;
         this.onMessage = onMessage;
         this.onStatusChange = onStatusChange || (() => {});
-
+        
         this.socket = null;
+        this.reconnectTimer = null;
         this.reconnectAttempts = 0;
         this.maxReconnectDelay = 16000;
         this.isExplicitlyClosed = false; 
@@ -72,21 +73,30 @@ export class WebSocketManager {
     }
 
     connect() {
+
+        if (this.socket &&
+            (this.socket.readyState === WebSocket.CONNECTING ||
+             this.socket.readyState === WebSocket.OPEN)) {
+            return;
+        }
+        clearTimeout(this.reconnectTimer)
+
         this.isExplicitlyClosed = false;
         this.onStatusChange('CONNECTING');
 
         const wsUrl = this.getWebSocketUrl();
-        this.socket = new WebSocket(wsUrl);
+        const socket = new WebSocket(wsUrl);
+        this.socket = socket;
 
-        this.socket.onopen = () => {
+        socket.onopen = () => { // bağlantı ilk kurulduğunda/yeniden bağlanıldığında açılan açılış kancası.
             this.reconnectAttempts = 0;
-            this.onStatusChange('CONNECTED');
+            this.onStatusChange('CONNECTED'); 
 
             this.sendPresenceStatus(true);
             this.sendReadReceipt();
         };
 
-        this.socket.onmessage = (event) => {
+        socket.onmessage = (event) => { // sokete gelen her türlü mesajı karşılayıp görüldü bilgisini göndererir
             try {
                 const data = JSON.parse(event.data);
                 this.onMessage(data); 
@@ -98,11 +108,11 @@ export class WebSocketManager {
             } 
         };
 
-        this.socket.onerror = () => {
+        socket.onerror = () => {
             console.warn('[WS] Transport error encountered.');
         };
 
-        this.socket.onclose = (event) => {
+        socket.onclose = (event) => { // bağlantı kapandığında çalışır
             this.onStatusChange('DISCONNECTED');
 
             if (event.code === 4003) {
@@ -124,7 +134,7 @@ export class WebSocketManager {
             this.maxReconnectDelay
         );
 
-        setTimeout(() => {
+        this.reconnectTimer = setTimeout(() => {
             if (!this.isExplicitlyClosed) { 
                 this.connect();
             }
@@ -141,6 +151,7 @@ export class WebSocketManager {
 
     close() {
         this.isExplicitlyClosed = true;
+        clearTimeout(this.reconnectTimer);
         if (this.socket) {
             this.sendPresenceStatus(false);
             this.socket.close();
