@@ -671,8 +671,11 @@ class GuestChatApp {
             }
 
             if (hasValidTranslation) {
-                const langLabel = (msg.detected_language || msg.lang || 'AUTO').toUpperCase();
-                const boxId = `guest-tr-${msgId || Math.random().toString(36).substring(7)}`;
+                const rawLang = String(msg.detected_language || msg.lang || 'AUTO').toUpperCase();
+                const langLabel = /^[A-Z]{2,3}(-[A-Z]{2,4})?$/.test(rawLang) ? rawLang : 'AUTO';
+                const safeId = String(msgId || Math.random().toString(36).substring(2, 10))
+                .replace(/[^a-zA-Z0-9_-]/g, '');
+                const boxId = `guest-tr-${safeId}`;
 
                 textHtml += `
                     <div style="margin-top: 6px;">
@@ -770,28 +773,34 @@ class GuestChatApp {
 
     escapeHTML(str) {
         if (str === null || str === undefined) return '';
-        const p = document.createElement('p');
-        p.textContent = String(str);
-        return p.innerHTML;
+        return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     formatMessageText(text) {
         if (!text) return '';
 
-        let formatted = this.escapeHTML(text);
-
         const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/g;
-        formatted = formatted.replace(urlRegex, (url) => {
-            const href = url.startsWith('www.') ? 'http://' + url : url;
-            return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="chat-link">${url}</a>`;
-        });
+        const parts = String(text).split(urlRegex);
 
-        formatted = formatted.replace(/(?:\*([^*\n\r]+)\*)/g, '<strong>$1</strong>');
-        formatted = formatted.replace(/(?:_([^_\n\r]+)_)/g, '<em>$1</em>');
-        formatted = formatted.replace(/(?:~([^~\n\r]+)~)/g, '<del>$1</del>');
-        formatted = formatted.replace(/^([•\-])\s+/gm, '&nbsp;&nbsp;• ');
+        return parts.map((part, index) => {
+            const safe = this.escapeHTML(part);
+            
+            if (index % 2 === 1) {
+                const href = part.startsWith('www.') ? 'http://' + safe : safe;
+                return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="chat-link">${safe}</a>`;
+            }
 
-        return formatted;
+            return safe
+                .replace(/\*([^*\n\r]+)\*/g, '<strong>$1</strong>')
+                .replace(/_([^_\n\r]+)_/g, '<em>$1</em>')
+                .replace(/~([^~\n\r]+)~/g, '<del>$1</del>')
+                .replace(/^([•\-])\s+/gm, '&nbsp;&nbsp;• ');
+        }).join('');
     }
 }
 
